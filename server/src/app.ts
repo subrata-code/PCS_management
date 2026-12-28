@@ -1,13 +1,14 @@
 import express, { type Express } from 'express';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import type { AppConfig } from './config/env.js';
 import { requestContext } from './middleware/requestContext.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-import { createApiRouter } from './routes/index.js';
+import { createApiRouter, type ApiRouterOptions } from './routes/index.js';
 
-export function createApp(config: AppConfig): Express {
+export function createApp(config: AppConfig, options: ApiRouterOptions = {}): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -53,10 +54,11 @@ export function createApp(config: AppConfig): Express {
     }),
   );
 
+  app.use(cookieParser());
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-  app.use('/api', createApiRouter(config));
+  app.use('/api', createApiRouter(config, options));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -7,8 +7,40 @@ Production-quality MERN + TypeScript Employee Management System built phase by p
 - `server/` (`@office-pulse/server`) — Express + TypeScript + Mongoose API, Zod env config, Helmet, CORS allow-list, rate limiting, request IDs, error envelope, `GET /api/health`
 - `client/` (`@office-pulse/client`) — React + Vite + TypeScript + Tailwind CSS v4, **Marigold and Peacock** light/dark design tokens, self-hosted `@fontsource` fonts, paper-object component library, and `/design-system` specimen sheet
 
-## Phase 1 Status
-**Phase 1: Setup, design tokens, component library** is complete.
+## Phase Status
+- **Phase 1: Setup, design tokens, component library** — complete
+- **Phase 2: Auth, roles, permissions, and tests for every role** — complete
+- **Phase 3: The Front Gate** — complete
+- **Phase 4: Company setup, employees, departments** — complete
+- **Phase 5: Attendance and leave** — complete
+
+### Frontend Routes
+- `/` — **The Front Gate** (interactive lanyard ID card, 3 doors, 3D flip, live preview, Skip animation, plain form on mobile `<768px`)
+- `/verify-email` — Email token verification
+- `/forgot-password` — Uniform password reset request
+- `/reset-password` — Password reset with token
+- `/workspace` — Checked-in workspace shell (quick links to all active modules + TOTP 2FA setup)
+- `/attendance` — Hold-to-check-in, server IST hours, break timer, 70-day heatmap, corrections queue
+- `/leave` — Balance tickets, holiday/weekly-off aware leave apply, timeline, clash warnings, stamp approvals
+- `/company-setup` — Admin/HR setup tabs (Departments, Designations, Shifts, Holidays, Leave Types, Locations)
+- `/employees` — Searchable Employee Directory with filters, Add modal, and Bulk CSV Import preview/commit
+- `/employees/:id` — 8-tab Manila Folder Employee Profile (masked PAN/Aadhaar/bank, Offboard modal)
+- `/design-system` — Phase 1 Marigold & Peacock specimen sheet
+
+### Auth & Seed Admin (Phase 2)
+- Copy `.env.example` to `.env`, set `MONGODB_URI`, strong `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` (>= 32 chars), 32-byte base64 `DATA_ENCRYPTION_KEY`, and `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
+- Seed the first Admin account (no public Admin registration exists):
+  ```powershell
+  npm run seed -w @office-pulse/server
+  ```
+- First Admin sign-in requires enrolling TOTP 2FA (`/api/auth/2fa/setup` and `/api/auth/2fa/verify-setup`).
+
+### Phase 2 Key Endpoints
+- `/api/auth`: `register/employee`, `register/hr-request`, `verify-email`, `resend-verification`, `login`, `refresh`, `logout`, `forgot-password`, `reset-password`, `change-password`, `me`, `2fa/setup`, `2fa/verify-setup`, `2fa/disable`
+- `/api/users`: `directory`, `pending`, `:id/decision`, `:id/role`, `:id/manager`
+- `/api/invites`: employee-only invite creation, list, revoke (Admin/HR)
+- `/api/audit-logs`: append-only audit trail (Admin only)
+- `/api/access-check`: Phase 2 permission, self-approval, and reporting-manager policy checks (replaced/expanded by domain modules in Phases 4–8)
 
 ### Quick Start
 1. Node.js >= 20 and npm >= 10 are required.
