@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/lib/auth';
 import { ThemeProvider } from '@/lib/theme';
 import { ApiClientError, authApi } from '@/lib/api';
+import { dashboardApi } from '@/lib/dashboardApi';
 import { FrontGatePage } from './FrontGatePage';
 import { WorkspaceShellPage } from './WorkspaceShellPage';
 
@@ -23,21 +25,40 @@ vi.mock('@/lib/api', async () => {
   };
 });
 
+vi.mock('@/lib/dashboardApi', () => ({
+  dashboardApi: {
+    myDesk: vi.fn().mockResolvedValue({
+      dateKey: '2026-12-28',
+      hasProfile: false,
+      role: 'employee',
+      employee: null,
+      todayAttendance: null,
+      leaveBalances: [],
+      journey: [],
+      upcomingHolidays: [],
+      orgTree: [],
+    }),
+  },
+}));
+
 function renderGate() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider>
-      <AuthProvider>
-        <ToastProvider>
-          <MemoryRouter initialEntries={['/']}>
-            <Routes>
-              <Route path="/" element={<FrontGatePage />} />
-              <Route path="/workspace" element={<WorkspaceShellPage />} />
-              <Route path="/forgot-password" element={<p>Forgot page</p>} />
-              <Route path="/verify-email" element={<p>Verify page</p>} />
-            </Routes>
-          </MemoryRouter>
-        </ToastProvider>
-      </AuthProvider>
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<FrontGatePage />} />
+                <Route path="/workspace" element={<WorkspaceShellPage />} />
+                <Route path="/forgot-password" element={<p>Forgot page</p>} />
+                <Route path="/verify-email" element={<p>Verify page</p>} />
+              </Routes>
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </ThemeProvider>,
   );
 }
@@ -150,8 +171,10 @@ describe('The Front Gate (Phase 3)', () => {
     await user.click(screen.getByRole('button', { name: /Swipe card & sign in/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Welcome to Office Pulse, Karan Mehta.')).toBeInTheDocument();
+      expect(screen.getByText('My Desk')).toBeInTheDocument();
     });
-    expect(screen.getByText(/Your role \(Employee\) was verified from the database/i)).toBeInTheDocument();
+    expect(screen.getByText('Karan Mehta')).toBeInTheDocument();
+    expect(screen.getByText('Employee')).toBeInTheDocument();
+    expect(dashboardApi.myDesk).toHaveBeenCalled();
   });
 });

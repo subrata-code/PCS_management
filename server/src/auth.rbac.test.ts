@@ -30,11 +30,19 @@ function cookieHeader(jar: Record<string, string>): string {
     .join('; ');
 }
 
-function setupTestEnv(requireAdminTwoFactor = true) {
+function setupTestEnv(
+  requireAdminTwoFactor = true,
+  requireAdminEmailOtp = false,
+) {
   const store = new MemoryAuthStore();
-  const sentEmails: { verify: Record<string, string>; reset: Record<string, string> } = {
+  const sentEmails: {
+    verify: Record<string, string>;
+    reset: Record<string, string>;
+    otp: Record<string, string>;
+  } = {
     verify: {},
     reset: {},
+    otp: {},
   };
   const notifications: NotificationSink = {
     sendVerificationEmail({ email, token }) {
@@ -43,6 +51,10 @@ function setupTestEnv(requireAdminTwoFactor = true) {
     sendPasswordResetEmail({ email, token }) {
       sentEmails.reset[email] = token;
     },
+    sendLoginOtpEmail({ email, code }) {
+      sentEmails.otp[email] = code;
+      return true;
+    },
   };
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -50,6 +62,7 @@ function setupTestEnv(requireAdminTwoFactor = true) {
     AUTH_MAX_FAILED_ATTEMPTS: '3',
     AUTH_LOCKOUT_MINUTES: '15',
     AUTH_REQUIRE_ADMIN_2FA: requireAdminTwoFactor ? 'true' : 'false',
+    AUTH_REQUIRE_ADMIN_EMAIL_OTP: requireAdminEmailOtp ? 'true' : 'false',
   });
   const app = createApp(config, { store, notifications });
 
@@ -636,5 +649,60 @@ describe('Phase 2: auth lifecycle, roles, permissions, and security rules', () =
     const otherEntry = dir.body.data.users.find((u: { id: string }) => u.id === otherEmp.id);
     expect(otherEntry.status).toBeUndefined();
     expect(otherEntry.passwordHash).toBeUndefined();
+  });
+
+  it('supports Admin email OTP verification instead of TOTP 2FA without leaking the OTP', async () => {
+    const { app, store, sentEmails, seedUser } = setupTestEnv(false, true);
+    await seedUser({
+      name: 'Email OTP Admin',
+      email: 'otp.admin@officepulse.local',
+      password: 'AdminPassword123',
+      role: 'admin',
+    });
+
+    // Step 1: password alone triggers OTP challenge (no token issued).
+    const step1 = await request(app).post('/api/auth/login').send({
+      email: 'otp.admin@officepulse.local',
+      password: 'AdminPassword123',
+    });
+    expect(step1.status).toBe(200);
+    expect(step1.body.data.requiresEmailOtp).toBe(true);
+    expect(step1.body.data.accessToken).toBeUndefined();
+    const otpCode = sentEmails.otp['otp.admin@officepulse.local'];
+    expect(otpCode).toMatch(/^\d{6}$/);
+    expect(JSON.stringify(step1.body)).not.toContain(otpCode);
+    expect(JSON.stringify(store.auditLogs)).not.toContain(otpCode);
+
+    // Wrong OTP is rejected.
+    const wrongOtp = otpCode === '000000' ? '111111' : '000000';
+    const failRes = await request(app).post('/api/auth/login').send({
+      email: 'otp.admin@officepulse.local',
+      password: 'AdminPassword123',
+      otpCode: wrongOtp,
+    });
+    expect(failRes.status).toBe(401);
+    expect(failRes.body.error.code).toBe('INVALID_EMAIL_OTP');
+
+    // Correct OTP succeeds and unlocks Admin audit logs immediately (no TOTP setup wall!).
+    const okRes = await request(app).post('/api/auth/login').send({
+      email: 'otp.admin@officepulse.local',
+      password: 'AdminPassword123',
+      otpCode,
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data.user.twoFactorSetupRequired).toBe(false);
+    const token = okRes.body.data.accessToken as string;
+    const auditRes = await request(app)
+      .get('/api/audit-logs')
+      .set('Authorization', `Bearer ${token}`);
+    expect(auditRes.status).toBe(200);
+
+    // Replaying the consumed OTP fails.
+    const replay = await request(app).post('/api/auth/login').send({
+      email: 'otp.admin@officepulse.local',
+      password: 'AdminPassword123',
+      otpCode,
+    });
+    expect(replay.status).toBe(401);
   });
 });

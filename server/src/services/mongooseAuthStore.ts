@@ -21,7 +21,7 @@ import type {
 } from './authStore.js';
 
 const USER_WITH_SECRETS =
-  '+passwordHash +emailVerificationTokenHash +emailVerificationExpiresAt +passwordResetTokenHash +passwordResetExpiresAt +twoFactorSecretEncrypted +twoFactorPendingSecretEncrypted +twoFactorBackupCodeHashes';
+  '+passwordHash +emailVerificationTokenHash +emailVerificationExpiresAt +passwordResetTokenHash +passwordResetExpiresAt +twoFactorSecretEncrypted +twoFactorPendingSecretEncrypted +twoFactorBackupCodeHashes +emailOtpHash +emailOtpExpiresAt +emailOtpAttempts +emailOtpLastSentAt';
 
 function toUserRecord(doc: UserDoc): UserRecord {
   return {
@@ -44,6 +44,10 @@ function toUserRecord(doc: UserDoc): UserRecord {
     twoFactorSecretEncrypted: doc.twoFactorSecretEncrypted ?? null,
     twoFactorPendingSecretEncrypted: doc.twoFactorPendingSecretEncrypted ?? null,
     twoFactorBackupCodeHashes: doc.twoFactorBackupCodeHashes ?? [],
+    emailOtpHash: doc.emailOtpHash ?? null,
+    emailOtpExpiresAt: doc.emailOtpExpiresAt ?? null,
+    emailOtpAttempts: doc.emailOtpAttempts ?? 0,
+    emailOtpLastSentAt: doc.emailOtpLastSentAt ?? null,
     reportingManagerId: doc.reportingManagerId ? doc.reportingManagerId.toString() : null,
     approvedBy: doc.approvedBy ? doc.approvedBy.toString() : null,
     approvedAt: doc.approvedAt ?? null,

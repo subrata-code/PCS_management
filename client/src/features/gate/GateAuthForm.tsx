@@ -79,6 +79,15 @@ export function GateAuthForm({
     useBackup: boolean;
   } | null>(null);
   const [twoFactorInput, setTwoFactorInput] = useState('');
+  const [emailOtpStep, setEmailOtpStep] = useState<{
+    email: string;
+    password: string;
+    maskedEmail: string;
+    message: string;
+    deliverySent: boolean;
+  } | null>(null);
+  const [emailOtpInput, setEmailOtpInput] = useState('');
+  const [emailOtpInfo, setEmailOtpInfo] = useState<string | null>(null);
   const [empJoinMethod, setEmpJoinMethod] = useState<'invite' | 'request'>('invite');
   const [resendState, setResendState] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -121,6 +130,9 @@ export function GateAuthForm({
     setResendState(null);
     setTwoFactorStep(null);
     setTwoFactorInput('');
+    setEmailOtpStep(null);
+    setEmailOtpInput('');
+    setEmailOtpInfo(null);
   };
 
   const submitSignIn = async (values: LoginInput) => {
@@ -133,6 +145,20 @@ export function GateAuthForm({
         ...values,
         selectedDoor: selectedRole, // Strictly visual; server always resolves role from DB.
       });
+
+      if ('requiresEmailOtp' in result) {
+        onReaderStateChange('ready');
+        setEmailOtpStep({
+          email: values.email,
+          password: values.password,
+          maskedEmail: result.maskedEmail,
+          message: result.message,
+          deliverySent: result.deliverySent,
+        });
+        setEmailOtpInput('');
+        setEmailOtpInfo(result.message);
+        return;
+      }
 
       if ('requiresTwoFactor' in result) {
         onReaderStateChange('ready');
@@ -172,6 +198,65 @@ export function GateAuthForm({
     }
   };
 
+  const submitEmailOtp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!emailOtpStep) return;
+
+    const trimmed = emailOtpInput.trim();
+    if (!/^\d{6}$/.test(trimmed)) {
+      setFormError('Enter the 6-digit OTP sent to your email.');
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError(null);
+    onReaderStateChange('reading');
+    try {
+      const result = await authApi.login({
+        email: emailOtpStep.email,
+        password: emailOtpStep.password,
+        selectedDoor: selectedRole,
+        otpCode: trimmed,
+      });
+
+      if ('requiresEmailOtp' in result || 'requiresTwoFactor' in result) {
+        setFormError(result.message);
+        onReaderStateChange('rejected');
+        onAuthFailure();
+        return;
+      }
+
+      onReaderStateChange('granted');
+      onAuthenticated(result);
+    } catch (err) {
+      onReaderStateChange('rejected');
+      onAuthFailure();
+      setFormError(err instanceof ApiClientError ? err.message : 'OTP verification failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendEmailOtp = async () => {
+    if (!emailOtpStep) return;
+    setSubmitting(true);
+    setFormError(null);
+    setEmailOtpInfo(null);
+    try {
+      const res = await authApi.resendLoginOtp(emailOtpStep.email, emailOtpStep.password);
+      setEmailOtpStep((prev) =>
+        prev
+          ? { ...prev, maskedEmail: res.maskedEmail, message: res.message, deliverySent: res.deliverySent }
+          : null,
+      );
+      setEmailOtpInfo(res.message);
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Could not resend OTP.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const submitTwoFactor = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!twoFactorStep) return;
@@ -197,7 +282,7 @@ export function GateAuthForm({
         ...(twoFactorStep.useBackup ? { backupCode: trimmed } : { totpCode: trimmed }),
       });
 
-      if ('requiresTwoFactor' in result) {
+      if ('requiresTwoFactor' in result || 'requiresEmailOtp' in result) {
         setFormError(result.message);
         onReaderStateChange('rejected');
         onAuthFailure();
@@ -426,6 +511,63 @@ export function GateAuthForm({
             </Button>
           </div>
         </div>
+      ) : emailOtpStep ? (
+        /* Email OTP Challenge */
+        <form onSubmit={(e) => void submitEmailOtp(e)} className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[6px] border-[1.5px] border-border-strong bg-marigold text-marigold-on">
+              <MailCheck className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold">Email OTP verification</h3>
+              <p className="text-xs text-ink-muted">
+                Enter the 6-digit code sent to <span className="tabular-mono">{emailOtpStep.maskedEmail}</span>.
+              </p>
+            </div>
+          </div>
+
+          {emailOtpInfo ? (
+            <InlineBanner tone={emailOtpStep.deliverySent ? 'info' : 'warning'}>
+              {emailOtpInfo}
+            </InlineBanner>
+          ) : null}
+          {formError ? <InlineBanner tone="error">{formError}</InlineBanner> : null}
+
+          <Field label="6-digit email OTP" htmlFor="gate-email-otp-code" required>
+            <Input
+              id="gate-email-otp-code"
+              className="tabular-mono tracking-widest"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="one-time-code"
+              placeholder="123456"
+              value={emailOtpInput}
+              onChange={(e) => setEmailOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+          </Field>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleResendEmailOtp()}
+              className="text-xs font-semibold text-peacock-text underline underline-offset-2 disabled:opacity-50"
+            >
+              Resend OTP
+            </button>
+            <button
+              type="button"
+              onClick={resetMessages}
+              className="text-xs text-ink-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <Button type="submit" variant="primary" className="w-full" loading={submitting}>
+            Verify OTP &amp; check in
+          </Button>
+        </form>
       ) : twoFactorStep ? (
         /* 2FA Challenge */
         <form onSubmit={(e) => void submitTwoFactor(e)} className="space-y-4">

@@ -4,7 +4,9 @@ import { motion } from 'motion/react';
 import {
   Building2,
   CalendarCheck2,
+  FileText,
   Home,
+  IndianRupee,
   Layers,
   LogOut,
   Palette,
@@ -21,8 +23,10 @@ const NAV_ITEMS = [
   { to: '/workspace', label: 'Workspace', icon: Home },
   { to: '/attendance', label: 'Attendance', icon: CalendarCheck2 },
   { to: '/leave', label: 'Leave', icon: Ticket },
+  { to: '/payroll', label: 'Payroll', icon: IndianRupee },
+  { to: '/documents', label: 'Documents', icon: FileText },
   { to: '/employees', label: 'Directory', icon: Users },
-  { to: '/company-setup', label: 'Company Setup', icon: Building2 },
+  { to: '/company-setup', label: 'Setup', icon: Building2 },
   { to: '/design-system', label: 'Specimen', icon: Palette },
 ];
 

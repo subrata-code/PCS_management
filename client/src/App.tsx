@@ -8,12 +8,14 @@ import {
   VerifyEmailPage,
 } from '@/features/gate/AuthTokenPages';
 import { AttendancePage } from '@/features/attendance/AttendancePage';
+import { DocumentsPage } from '@/features/documents/DocumentsPage';
 import { EmployeeProfilePage } from '@/features/employees/EmployeeProfilePage';
 import { EmployeesPage } from '@/features/employees/EmployeesPage';
 import { FrontGatePage } from '@/features/gate/FrontGatePage';
 import { WorkspaceShellPage } from '@/features/gate/WorkspaceShellPage';
 import { LeavePage } from '@/features/leave/LeavePage';
 import { CompanySetupPage } from '@/features/org/CompanySetupPage';
+import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { AuthProvider } from '@/lib/auth';
 import { ThemeProvider } from '@/lib/theme';
 import { DesignSystemPage } from '@/pages/DesignSystemPage';
@@ -43,6 +45,8 @@ export function App() {
                   <Route path="/workspace" element={<WorkspaceShellPage />} />
                   <Route path="/attendance" element={<AttendancePage />} />
                   <Route path="/leave" element={<LeavePage />} />
+                  <Route path="/payroll" element={<PayrollPage />} />
+                  <Route path="/documents" element={<DocumentsPage />} />
                   <Route path="/company-setup" element={<CompanySetupPage />} />
                   <Route path="/employees" element={<EmployeesPage />} />
                   <Route path="/employees/:id" element={<EmployeeProfilePage />} />

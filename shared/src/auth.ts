@@ -41,6 +41,11 @@ export const loginSchema = z.object({
     .trim()
     .regex(/^\d{6}$/, 'Enter the 6-digit authenticator code')
     .optional(),
+  otpCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit email OTP code')
+    .optional(),
   backupCode: z.string().trim().min(6).max(20).optional(),
   /** Cosmetic gate choice only — NEVER trusted for authorization or role lookup. */
   selectedDoor: z.enum(ROLES).optional(),
@@ -146,8 +151,21 @@ export interface AuthSessionResponse {
   csrfToken: string;
 }
 
+export const resendLoginOtpSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Password is required').max(128),
+});
+
 export interface TwoFactorChallengeResponse {
   requiresTwoFactor: true;
+  message: string;
+}
+
+export interface EmailOtpChallengeResponse {
+  requiresEmailOtp: true;
+  maskedEmail: string;
+  expiresInSeconds: number;
+  deliverySent: boolean;
   message: string;
 }
 

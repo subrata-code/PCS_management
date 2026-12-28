@@ -21,6 +21,10 @@ export interface UserRecord {
   twoFactorSecretEncrypted: string | null;
   twoFactorPendingSecretEncrypted: string | null;
   twoFactorBackupCodeHashes: string[];
+  emailOtpHash: string | null;
+  emailOtpExpiresAt: Date | null;
+  emailOtpAttempts: number;
+  emailOtpLastSentAt: Date | null;
   reportingManagerId: string | null;
   approvedBy: string | null;
   approvedAt: Date | null;

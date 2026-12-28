@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
@@ -8,6 +8,7 @@ import {
   loginSchema,
   registerEmployeeSchema,
   registerHrRequestSchema,
+  resendLoginOtpSchema,
   resendVerificationSchema,
   resetPasswordSchema,
   verifyEmailSchema,
@@ -28,6 +29,7 @@ import {
   generateOpaqueToken,
   hashPassword,
   maskSensitiveValue,
+  safeEqualString,
   sha256Hex,
   verifyPassword,
 } from '../security/crypto.js';
@@ -48,7 +50,20 @@ import { sendSuccess } from '../utils/respond.js';
 
 const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
+const EMAIL_OTP_MAX_ATTEMPTS = 5;
+const EMAIL_OTP_COOLDOWN_MS = 30 * 1000;
 const DUMMY_PASSWORD_HASH = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
+
+function maskEmailAddress(email: string): string {
+  const [local = '', domain = ''] = email.split('@');
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}${'*'.repeat(Math.max(2, Math.min(local.length - visible.length, 4)))}@${domain}`;
+}
+
+function generateSixDigitOtp(): string {
+  return randomInt(0, 1_000_000).toString().padStart(6, '0');
+}
 
 function auditRequestMeta(req: Request) {
   return {
@@ -402,8 +417,113 @@ export function createAuthRouter(
         throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', `Account is ${user.status}. Contact HR or Admin.`);
       }
 
+      // Email OTP challenge for Admin sign-in when AUTH_REQUIRE_ADMIN_EMAIL_OTP=true
+      const emailOtpRequired = config.requireAdminEmailOtp && user.role === 'admin';
+      if (emailOtpRequired) {
+        if (!input.otpCode) {
+          const otp = generateSixDigitOtp();
+          const sent = await notifications.sendLoginOtpEmail({
+            email: user.email,
+            name: user.name,
+            code: otp,
+            expiresInMinutes: EMAIL_OTP_TTL_MS / 60_000,
+          });
+          await store.updateUser(user.id, {
+            emailOtpHash: sha256Hex(otp),
+            emailOtpExpiresAt: new Date(Date.now() + EMAIL_OTP_TTL_MS),
+            emailOtpAttempts: 0,
+            emailOtpLastSentAt: new Date(),
+          });
+          await store.createAuditLog({
+            actorId: user.id,
+            actorRole: user.role,
+            action: 'auth.email_otp_sent',
+            targetType: 'User',
+            targetId: user.id,
+            metadata: { deliverySent: Boolean(sent) },
+            ...auditRequestMeta(req),
+          });
+          const maskedEmail = maskEmailAddress(user.email);
+          sendSuccess(req, res, {
+            requiresEmailOtp: true,
+            maskedEmail,
+            expiresInSeconds: EMAIL_OTP_TTL_MS / 1000,
+            deliverySent: Boolean(sent),
+            message: sent
+              ? `We sent a 6-digit OTP to ${maskedEmail}. Enter it to sign in.`
+              : `Enter the 6-digit OTP for ${maskedEmail}. (Email delivery could not be confirmed; check server logs in development.)`,
+          });
+          return;
+        }
+
+        if (
+          !user.emailOtpHash ||
+          !user.emailOtpExpiresAt ||
+          user.emailOtpExpiresAt.getTime() < Date.now()
+        ) {
+          throw new AppError(
+            401,
+            'EMAIL_OTP_EXPIRED',
+            'Your OTP has expired. Request a new code to sign in.',
+          );
+        }
+
+        if (user.emailOtpAttempts >= EMAIL_OTP_MAX_ATTEMPTS) {
+          await store.updateUser(user.id, {
+            emailOtpHash: null,
+            emailOtpExpiresAt: null,
+            emailOtpAttempts: 0,
+          });
+          throw new AppError(
+            401,
+            'EMAIL_OTP_EXHAUSTED',
+            'Too many wrong OTP attempts. Request a new code to sign in.',
+          );
+        }
+
+        const otpOk = safeEqualString(sha256Hex(input.otpCode), user.emailOtpHash);
+        if (!otpOk) {
+          const nextOtpAttempts = user.emailOtpAttempts + 1;
+          const nextLoginAttempts = user.failedLoginAttempts + 1;
+          const shouldLock = nextLoginAttempts >= config.authMaxFailedAttempts;
+          await store.updateUser(user.id, {
+            emailOtpAttempts: nextOtpAttempts >= EMAIL_OTP_MAX_ATTEMPTS ? 0 : nextOtpAttempts,
+            ...(nextOtpAttempts >= EMAIL_OTP_MAX_ATTEMPTS
+              ? { emailOtpHash: null, emailOtpExpiresAt: null }
+              : {}),
+            failedLoginAttempts: shouldLock ? 0 : nextLoginAttempts,
+            lockedUntil: shouldLock
+              ? new Date(Date.now() + config.authLockoutMinutes * 60_000)
+              : null,
+          });
+          await store.createAuditLog({
+            actorId: user.id,
+            actorRole: user.role,
+            action: shouldLock ? 'auth.account_locked' : 'auth.email_otp_failed',
+            targetType: 'User',
+            targetId: user.id,
+            ...auditRequestMeta(req),
+          });
+          if (shouldLock) {
+            throw new AppError(
+              423,
+              'ACCOUNT_LOCKED',
+              `Too many failed attempts. Account locked for ${config.authLockoutMinutes} minutes.`,
+            );
+          }
+          throw new AppError(401, 'INVALID_EMAIL_OTP', 'Invalid 6-digit OTP code');
+        }
+
+        await store.updateUser(user.id, {
+          emailOtpHash: null,
+          emailOtpExpiresAt: null,
+          emailOtpAttempts: 0,
+          emailOtpLastSentAt: null,
+        });
+      }
+
       // Optional 2FA (mandatory for Admin accounts when AUTH_REQUIRE_ADMIN_2FA=true)
-      if (user.twoFactorEnabled) {
+      if (!emailOtpRequired && user.twoFactorEnabled) {
         if (!input.totpCode && !input.backupCode) {
           sendSuccess(req, res, {
             requiresTwoFactor: true,
@@ -472,12 +592,81 @@ export function createAuthRouter(
         metadata: {
           selectedDoor: input.selectedDoor ?? null,
           actualRole: user.role,
-          twoFactorUsed: user.twoFactorEnabled,
+          twoFactorUsed: !emailOtpRequired && user.twoFactorEnabled,
+          emailOtpUsed: emailOtpRequired,
         },
         ...auditRequestMeta(req),
       });
 
       sendSuccess(req, res, session);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /api/auth/resend-login-otp (requires matching password + cooldown)
+  router.post('/resend-login-otp', authLimiter, async (req, res, next) => {
+    try {
+      const input = resendLoginOtpSchema.parse(req.body);
+      const user = await store.findUserByEmail(input.email);
+      if (!user || user.status !== 'active') {
+        await verifyPassword(input.password, DUMMY_PASSWORD_HASH);
+        throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
+      if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+        throw new AppError(423, 'ACCOUNT_LOCKED', 'Account is temporarily locked.');
+      }
+      const passwordOk = await verifyPassword(input.password, user.passwordHash);
+      if (!passwordOk) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
+      if (!(config.requireAdminEmailOtp && user.role === 'admin')) {
+        throw new AppError(400, 'EMAIL_OTP_NOT_REQUIRED', 'Email OTP is not required for this account.');
+      }
+      if (
+        user.emailOtpLastSentAt &&
+        Date.now() - user.emailOtpLastSentAt.getTime() < EMAIL_OTP_COOLDOWN_MS
+      ) {
+        const waitSec = Math.ceil(
+          (EMAIL_OTP_COOLDOWN_MS - (Date.now() - user.emailOtpLastSentAt.getTime())) / 1000,
+        );
+        throw new AppError(
+          429,
+          'EMAIL_OTP_COOLDOWN',
+          `Please wait ${waitSec} second(s) before requesting another OTP.`,
+        );
+      }
+      const otp = generateSixDigitOtp();
+      const sent = await notifications.sendLoginOtpEmail({
+        email: user.email,
+        name: user.name,
+        code: otp,
+        expiresInMinutes: EMAIL_OTP_TTL_MS / 60_000,
+      });
+      await store.updateUser(user.id, {
+        emailOtpHash: sha256Hex(otp),
+        emailOtpExpiresAt: new Date(Date.now() + EMAIL_OTP_TTL_MS),
+        emailOtpAttempts: 0,
+        emailOtpLastSentAt: new Date(),
+      });
+      await store.createAuditLog({
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'auth.email_otp_resent',
+        targetType: 'User',
+        targetId: user.id,
+        metadata: { deliverySent: Boolean(sent) },
+        ...auditRequestMeta(req),
+      });
+      const maskedEmail = maskEmailAddress(user.email);
+      sendSuccess(req, res, {
+        maskedEmail,
+        expiresInSeconds: EMAIL_OTP_TTL_MS / 1000,
+        deliverySent: Boolean(sent),
+        message: sent
+          ? `A fresh 6-digit OTP was sent to ${maskedEmail}.`
+          : `Fresh OTP generated for ${maskedEmail}. (Email delivery could not be confirmed; check server logs in development.)`,
+      });
     } catch (err) {
       next(err);
     }

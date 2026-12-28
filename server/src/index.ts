@@ -3,6 +3,7 @@ import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { loadConfig } from './config/env.js';
 import { MongooseAuthStore } from './services/mongooseAuthStore.js';
 import { MongooseOrgStore } from './services/mongooseOrgStore.js';
+import { MongoosePayrollStore } from './services/mongoosePayrollStore.js';
 import { MongooseWorkforceStore } from './services/mongooseWorkforceStore.js';
 
 async function main(): Promise<void> {
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
     store: new MongooseAuthStore(),
     orgStore: new MongooseOrgStore(),
     workforceStore: new MongooseWorkforceStore(),
+    payrollStore: new MongoosePayrollStore(),
   });
   const server = app.listen(config.port, () => {
     console.log(

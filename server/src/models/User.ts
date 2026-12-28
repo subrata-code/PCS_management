@@ -22,6 +22,10 @@ export interface UserDoc extends AuditFields {
   twoFactorSecretEncrypted: string | null;
   twoFactorPendingSecretEncrypted: string | null;
   twoFactorBackupCodeHashes: string[];
+  emailOtpHash: string | null;
+  emailOtpExpiresAt: Date | null;
+  emailOtpAttempts: number;
+  emailOtpLastSentAt: Date | null;
   reportingManagerId: mongoose.Types.ObjectId | null;
   approvedBy: mongoose.Types.ObjectId | null;
   approvedAt: Date | null;
@@ -54,6 +58,10 @@ const userSchema = new Schema<UserDoc>({
   twoFactorSecretEncrypted: { type: String, default: null, select: false },
   twoFactorPendingSecretEncrypted: { type: String, default: null, select: false },
   twoFactorBackupCodeHashes: { type: [String], default: [], select: false },
+  emailOtpHash: { type: String, default: null, select: false },
+  emailOtpExpiresAt: { type: Date, default: null, select: false },
+  emailOtpAttempts: { type: Number, default: 0, select: false },
+  emailOtpLastSentAt: { type: Date, default: null, select: false },
   reportingManagerId: {
     type: Schema.Types.ObjectId,
     ref: 'User',

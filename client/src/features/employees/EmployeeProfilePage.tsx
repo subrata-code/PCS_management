@@ -14,17 +14,23 @@ import {
   UserX,
 } from 'lucide-react';
 import {
+  ATTENDANCE_STATUS_LABELS,
   EMPLOYEE_STATUS_LABELS,
   EMPLOYMENT_TYPE_LABELS,
   formatDateIst,
+  formatTimeIst,
+  type AttendanceDto,
+  type LeaveRequestDto,
 } from '@office-pulse/shared';
 import { ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { employeesApi } from '@/lib/orgApi';
+import { attendanceApi, leaveApi } from '@/lib/workforceApi';
 import { AppShell } from '@/components/layout/AppShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import {
   Button,
+  DataTable,
   EmptyState,
   ErrorState,
   Field,
@@ -66,6 +72,18 @@ function EmployeeProfileInner() {
     queryKey: ['employee', id],
     queryFn: () => employeesApi.get(id),
     enabled: Boolean(id),
+  });
+
+  const canInspectWorkHistory = Boolean(profileQuery.data && !profileQuery.data.isWorkDetailsOnly);
+  const attHistoryQuery = useQuery({
+    queryKey: ['attendance', 'history', id],
+    queryFn: () => attendanceApi.history(id),
+    enabled: canInspectWorkHistory,
+  });
+  const leaveHistoryQuery = useQuery({
+    queryKey: ['leave', 'requests', id],
+    queryFn: () => leaveApi.listRequests({ employeeId: id }),
+    enabled: canInspectWorkHistory,
   });
 
   const offboardMutation = useMutation({
@@ -265,10 +283,28 @@ function EmployeeProfileInner() {
             id: 'attendance',
             label: 'Attendance',
             icon: <CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" />,
-            content: (
+            content: emp.isWorkDetailsOnly ? (
               <EmptyState
-                title="Attendance arrives in Phase 5"
-                description="Daily IST check-ins, shift-driven late/half-day calculation, heatmap, and correction requests."
+                title="Private section"
+                description="Attendance logs are visible only to Admin, HR, or the employee."
+              />
+            ) : (
+              <DataTable<AttendanceDto>
+                caption="Employee attendance history"
+                rows={attHistoryQuery.data ?? []}
+                rowKey={(r) => r.id}
+                loading={attHistoryQuery.isPending}
+                error={attHistoryQuery.isError ? attHistoryQuery.error.message : null}
+                onRetry={() => void attHistoryQuery.refetch()}
+                emptyTitle="No attendance logged yet"
+                emptyDescription="Check-ins for this employee appear here automatically."
+                columns={[
+                  { key: 'date', header: 'Date', mono: true, render: (r) => formatDateIst(`${r.dateKey}T06:00:00Z`) },
+                  { key: 'in', header: 'In (IST)', mono: true, render: (r) => (r.checkInAt ? formatTimeIst(r.checkInAt) : '—') },
+                  { key: 'out', header: 'Out (IST)', mono: true, render: (r) => (r.checkOutAt ? formatTimeIst(r.checkOutAt) : '—') },
+                  { key: 'hrs', header: 'Worked', mono: true, render: (r) => `${Math.floor(r.totalWorkedMinutes / 60)}h ${r.totalWorkedMinutes % 60}m` },
+                  { key: 'st', header: 'Status', render: (r) => <StatusPill tone={r.status === 'present' || r.status === 'remote' ? 'success' : r.status === 'late' ? 'highlight' : 'neutral'} label={ATTENDANCE_STATUS_LABELS[r.status]} /> },
+                ]}
               />
             ),
           },
@@ -276,10 +312,27 @@ function EmployeeProfileInner() {
             id: 'leave',
             label: 'Leave',
             icon: <Ticket className="h-3.5 w-3.5" aria-hidden="true" />,
-            content: (
+            content: emp.isWorkDetailsOnly ? (
               <EmptyState
-                title="Leave ledger arrives in Phase 5"
-                description="Holiday-aware leave balances as paper tickets and overlap-blocked requests."
+                title="Private section"
+                description="Leave records are visible to Admin, HR, the employee, and their reporting manager."
+              />
+            ) : (
+              <DataTable<LeaveRequestDto>
+                caption="Employee leave history"
+                rows={leaveHistoryQuery.data ?? []}
+                rowKey={(r) => r.id}
+                loading={leaveHistoryQuery.isPending}
+                error={leaveHistoryQuery.isError ? leaveHistoryQuery.error.message : null}
+                onRetry={() => void leaveHistoryQuery.refetch()}
+                emptyTitle="No leave requests yet"
+                emptyDescription="Applied and approved leave requests appear here."
+                columns={[
+                  { key: 'type', header: 'Type', render: (r) => r.leaveTypeName },
+                  { key: 'dates', header: 'Dates', mono: true, render: (r) => `${r.startDateKey} → ${r.endDateKey}` },
+                  { key: 'days', header: 'Days', mono: true, render: (r) => String(r.daysCount) },
+                  { key: 'st', header: 'Status', render: (r) => <StatusPill tone={r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'danger' : r.status === 'pending' ? 'highlight' : 'neutral'} label={r.status} /> },
+                ]}
               />
             ),
           },

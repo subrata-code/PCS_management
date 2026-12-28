@@ -35,6 +35,7 @@ const envSchema = z.object({
   AUTH_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
   AUTH_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
   AUTH_REQUIRE_ADMIN_2FA: z.enum(['true', 'false']).default('true'),
+  AUTH_REQUIRE_ADMIN_EMAIL_OTP: z.enum(['true', 'false']).default('false'),
   SEED_ADMIN_NAME: z.string().trim().default('Office Pulse Admin'),
   SEED_ADMIN_EMAIL: z.string().trim().default(''),
   DEFAULT_ADMIN_EMAIL: z.string().trim().default(''),
@@ -42,6 +43,10 @@ const envSchema = z.object({
   DEFAULT_ADMIN_PASSWORD: z.string().default(''),
   RESEND_API_KEY: z.string().trim().optional().default(''),
   EMAIL_FROM: z.string().trim().optional().default(''),
+  EMAIL_FROM_NAME: z.string().trim().optional().default(''),
+  EMAIL_REPLY_TO: z.string().trim().optional().default(''),
+  APPS_SCRIPT_EMAIL_URL: z.string().trim().optional().default(''),
+  APPS_SCRIPT_EMAIL_SECRET: z.string().trim().optional().default(''),
 });
 
 export interface AppConfig {
@@ -65,11 +70,16 @@ export interface AppConfig {
   authMaxFailedAttempts: number;
   authLockoutMinutes: number;
   requireAdminTwoFactor: boolean;
+  requireAdminEmailOtp: boolean;
   seedAdminName: string;
   seedAdminEmail: string;
   seedAdminPassword: string;
   resendApiKey: string;
   emailFrom: string;
+  emailFromName: string;
+  emailReplyTo: string;
+  appsScriptEmailUrl: string;
+  appsScriptEmailSecret: string;
 }
 
 function resolveSecret(
@@ -144,10 +154,15 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
     authMaxFailedAttempts: data.AUTH_MAX_FAILED_ATTEMPTS,
     authLockoutMinutes: data.AUTH_LOCKOUT_MINUTES,
     requireAdminTwoFactor: data.AUTH_REQUIRE_ADMIN_2FA === 'true',
+    requireAdminEmailOtp: data.AUTH_REQUIRE_ADMIN_EMAIL_OTP === 'true',
     seedAdminName: data.SEED_ADMIN_NAME,
     seedAdminEmail: data.SEED_ADMIN_EMAIL || data.DEFAULT_ADMIN_EMAIL,
     seedAdminPassword: data.SEED_ADMIN_PASSWORD || data.DEFAULT_ADMIN_PASSWORD,
     resendApiKey: data.RESEND_API_KEY,
     emailFrom: data.EMAIL_FROM || 'Office Pulse <no-reply@officepulse.local>',
+    emailFromName: data.EMAIL_FROM_NAME || data.APP_NAME,
+    emailReplyTo: data.EMAIL_REPLY_TO,
+    appsScriptEmailUrl: data.APPS_SCRIPT_EMAIL_URL,
+    appsScriptEmailSecret: data.APPS_SCRIPT_EMAIL_SECRET,
   };
 }

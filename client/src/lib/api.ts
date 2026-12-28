@@ -2,6 +2,7 @@ import type {
   ApiResponse,
   AuthSessionResponse,
   AuthUserDto,
+  EmailOtpChallengeResponse,
   HealthResponse,
   LoginInput,
   Permission,
@@ -97,7 +98,10 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse>
   return healthResponseSchema.parse(data);
 }
 
-export type LoginResult = AuthSessionResponse | TwoFactorChallengeResponse;
+export type LoginResult =
+  | AuthSessionResponse
+  | TwoFactorChallengeResponse
+  | EmailOtpChallengeResponse;
 
 export const authApi = {
   login(input: LoginInput) {
@@ -106,6 +110,12 @@ export const authApi = {
       body: input,
       skipAuth: true,
     });
+  },
+  resendLoginOtp(email: string, password: string) {
+    return apiRequest<Omit<EmailOtpChallengeResponse, 'requiresEmailOtp'>>(
+      '/auth/resend-login-otp',
+      { method: 'POST', body: { email, password }, skipAuth: true },
+    );
   },
   registerEmployee(input: RegisterEmployeeInput) {
     return apiRequest<{ message: string; user: AuthUserDto; approvalRequired: boolean }>(

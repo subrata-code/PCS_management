@@ -5,3 +5,5 @@ export * from './auth.js';
 export * from './permissions.js';
 export * from './org.js';
 export * from './attendance.js';
+export * from './dashboard.js';
+export * from './payroll.js';

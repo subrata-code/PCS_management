@@ -13,15 +13,19 @@ Production-quality MERN + TypeScript Employee Management System built phase by p
 - **Phase 3: The Front Gate** — complete
 - **Phase 4: Company setup, employees, departments** — complete
 - **Phase 5: Attendance and leave** — complete
+- **Phase 6: Three dashboards with real data** — complete
+- **Phase 7: Payroll and documents** — complete
 
 ### Frontend Routes
 - `/` — **The Front Gate** (interactive lanyard ID card, 3 doors, 3D flip, live preview, Skip animation, plain form on mobile `<768px`)
 - `/verify-email` — Email token verification
 - `/forgot-password` — Uniform password reset request
 - `/reset-password` — Password reset with token
-- `/workspace` — Checked-in workspace shell (quick links to all active modules + TOTP 2FA setup)
+- `/workspace` — Role-routed real dashboard (**Control Room** for Admin, **People Desk** for HR, **My Desk** for Employee) + mandatory Admin TOTP 2FA gate
 - `/attendance` — Hold-to-check-in, server IST hours, break timer, 70-day heatmap, corrections queue
 - `/leave` — Balance tickets, holiday/weekly-off aware leave apply, timeline, clash warnings, stamp approvals
+- `/payroll` — Configurable PF/ESI/PT/TDS (*verify with accounts team*), salary structures, `Draft → Reviewed → Approved → Locked` runs, printable PDF payslips
+- `/documents` — Private upload storage (MIME/size guards), Offer/Experience letter generator, 5-min expiring signed download links
 - `/company-setup` — Admin/HR setup tabs (Departments, Designations, Shifts, Holidays, Leave Types, Locations)
 - `/employees` — Searchable Employee Directory with filters, Add modal, and Bulk CSV Import preview/commit
 - `/employees/:id` — 8-tab Manila Folder Employee Profile (masked PAN/Aadhaar/bank, Offboard modal)
