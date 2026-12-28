@@ -1,0 +1,133 @@
+/* ==========================================================================
+   Office Pulse — "Marigold and Peacock" Design Tokens
+   Paper-object office stationery palette with verified WCAG AA contrast.
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Core brand palette */
+  --op-ink: #16201f;
+  --op-ink-muted: #465452;
+  --op-chalk: #f7f7f2;
+  --op-surface: #ffffff;
+  --op-surface-sunk: #ecece4;
+  --op-surface-hover: #f2f2ea;
+
+  /* Crisp paper borders & hard offset shadows */
+  --op-border: #16201f;
+  --op-border-subtle: #c8cabd;
+  --op-shadow-color: #16201f;
+
+  /* Primary: Peacock */
+  --op-peacock: #0f4c4a;
+  --op-peacock-hover: #0a3836;
+  --op-peacock-text: #0f4c4a;
+  --op-peacock-on: #ffffff;
+  --op-peacock-soft: #deeceb;
+
+  /* Highlight: Marigold (ALWAYS paired with Ink text) */
+  --op-marigold: #f2a900;
+  --op-marigold-hover: #da9700;
+  --op-marigold-on: #16201f;
+  --op-marigold-soft: #fcf0cc;
+  --op-marigold-text: #6e4c00;
+
+  /* Danger: Brick */
+  --op-brick: #b83a20;
+  --op-brick-hover: #962f1a;
+  --op-brick-on: #ffffff;
+  --op-brick-soft: #f9e2dc;
+  --op-brick-text: #8c2813;
+
+  /* Success: Leaf */
+  --op-leaf: #2e6b3f;
+  --op-leaf-hover: #245532;
+  --op-leaf-on: #ffffff;
+  --op-leaf-soft: #dfeedf;
+  --op-leaf-text: #1f4c2c;
+
+  /* Focus ring */
+  --op-focus: #0f4c4a;
+  --op-focus-offset: #f7f7f2;
+
+  /* Overlay */
+  --op-backdrop: rgba(22, 32, 31, 0.56);
+
+  /* Paper texture grid dots (subtle drafting mat) */
+  --op-grid-dot: rgba(22, 32, 31, 0.08);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --op-ink: #f2f1ea;
+  --op-ink-muted: #b3bdb9;
+  --op-chalk: #101716;
+  --op-surface: #182221;
+  --op-surface-sunk: #121a19;
+  --op-surface-hover: #202d2b;
+
+  --op-border: #7f948f;
+  --op-border-subtle: #2e3d3a;
+  --op-shadow-color: #060909;
+
+  --op-peacock: #1e6965;
+  --op-peacock-hover: #267d78;
+  --op-peacock-text: #74c9c3;
+  --op-peacock-on: #f7f7f2;
+  --op-peacock-soft: #173432;
+
+  /* Marigold stays vibrant and ALWAYS uses dark Ink text */
+  --op-marigold: #f2a900;
+  --op-marigold-hover: #ffb91f;
+  --op-marigold-on: #16201f;
+  --op-marigold-soft: #3b2d0b;
+  --op-marigold-text: #f7c752;
+
+  --op-brick: #b83a20;
+  --op-brick-hover: #cc4529;
+  --op-brick-on: #ffffff;
+  --op-brick-soft: #3b1d17;
+  --op-brick-text: #f59b87;
+
+  --op-leaf: #2e6b3f;
+  --op-leaf-hover: #38804c;
+  --op-leaf-on: #ffffff;
+  --op-leaf-soft: #162e1d;
+  --op-leaf-text: #85d499;
+
+  --op-focus: #f2a900;
+  --op-focus-offset: #101716;
+
+  --op-backdrop: rgba(6, 9, 9, 0.72);
+  --op-grid-dot: rgba(242, 241, 234, 0.06);
+}
+
+:root {
+  /* Typography */
+  --op-font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --op-font-body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --op-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Border widths & radii (crisp paper geometry) */
+  --op-border-width: 1.5px;
+  --op-radius-xs: 2px;
+  --op-radius-sm: 4px;
+  --op-radius-md: 6px;
+  --op-radius-lg: 10px;
+  --op-radius-pill: 9999px;
+
+  /* Hard offset shadows */
+  --op-shadow-xs: 2px 2px 0 0 var(--op-shadow-color);
+  --op-shadow-sm: 3px 3px 0 0 var(--op-shadow-color);
+  --op-shadow-md: 5px 5px 0 0 var(--op-shadow-color);
+  --op-shadow-lg: 7px 7px 0 0 var(--op-shadow-color);
+
+  /* Motion */
+  --op-duration-fast: 120ms;
+  --op-duration-base: 200ms;
+  --op-duration-slow: 360ms;
+  --op-ease-crisp: cubic-bezier(0.22, 1, 0.36, 1);
+}

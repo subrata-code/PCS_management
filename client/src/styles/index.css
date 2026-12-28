@@ -1,0 +1,149 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-ink: var(--op-ink);
+  --color-ink-muted: var(--op-ink-muted);
+  --color-chalk: var(--op-chalk);
+  --color-surface: var(--op-surface);
+  --color-surface-sunk: var(--op-surface-sunk);
+  --color-surface-hover: var(--op-surface-hover);
+  --color-border-strong: var(--op-border);
+  --color-border-subtle: var(--op-border-subtle);
+
+  --color-peacock: var(--op-peacock);
+  --color-peacock-hover: var(--op-peacock-hover);
+  --color-peacock-text: var(--op-peacock-text);
+  --color-peacock-on: var(--op-peacock-on);
+  --color-peacock-soft: var(--op-peacock-soft);
+
+  --color-marigold: var(--op-marigold);
+  --color-marigold-hover: var(--op-marigold-hover);
+  --color-marigold-on: var(--op-marigold-on);
+  --color-marigold-soft: var(--op-marigold-soft);
+  --color-marigold-text: var(--op-marigold-text);
+
+  --color-brick: var(--op-brick);
+  --color-brick-hover: var(--op-brick-hover);
+  --color-brick-on: var(--op-brick-on);
+  --color-brick-soft: var(--op-brick-soft);
+  --color-brick-text: var(--op-brick-text);
+
+  --color-leaf: var(--op-leaf);
+  --color-leaf-hover: var(--op-leaf-hover);
+  --color-leaf-on: var(--op-leaf-on);
+  --color-leaf-soft: var(--op-leaf-soft);
+  --color-leaf-text: var(--op-leaf-text);
+
+  --font-display: var(--op-font-display);
+  --font-sans: var(--op-font-body);
+  --font-mono: var(--op-font-mono);
+
+  --shadow-paper-xs: var(--op-shadow-xs);
+  --shadow-paper-sm: var(--op-shadow-sm);
+  --shadow-paper-md: var(--op-shadow-md);
+  --shadow-paper-lg: var(--op-shadow-lg);
+}
+
+@layer base {
+  html {
+    background-color: var(--op-chalk);
+    color: var(--op-ink);
+    font-family: var(--op-font-body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--op-chalk);
+    background-image: radial-gradient(var(--op-grid-dot) 1px, transparent 1px);
+    background-size: 20px 20px;
+    color: var(--op-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--op-font-display);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid var(--op-focus);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
+.paper-border {
+  border: var(--op-border-width) solid var(--op-border);
+}
+
+.tabular-mono {
+  font-family: var(--op-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-notch-left,
+.ticket-notch-right {
+  position: relative;
+}
+
+.ticket-notch-left::before,
+.ticket-notch-right::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background-color: var(--op-chalk);
+  border: var(--op-border-width) solid var(--op-border);
+  pointer-events: none;
+}
+
+.ticket-notch-left::before {
+  left: -8px;
+}
+
+.ticket-notch-right::after {
+  right: -8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 100;
+  background: var(--op-marigold);
+  color: var(--op-marigold-on);
+  border: var(--op-border-width) solid var(--op-border);
+  box-shadow: var(--op-shadow-sm);
+  padding: 8px 14px;
+  font-weight: 600;
+  border-radius: var(--op-radius-sm);
+}
+
+.skip-link:focus {
+  top: 12px;
+}
