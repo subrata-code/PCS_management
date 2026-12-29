@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,14 +14,14 @@ import {
 } from 'recharts';
 import {
   Activity,
+  ArrowUpRight,
   Building2,
-  CheckCircle2,
+  Check,
   History,
   Inbox,
   LayoutGrid,
-  ShieldAlert,
   Users,
-  XCircle,
+  X,
 } from 'lucide-react';
 import {
   ROLE_LABELS,
@@ -34,29 +34,21 @@ import { ApiClientError } from '@/lib/api';
 import { dashboardApi } from '@/lib/dashboardApi';
 import { payrollApi } from '@/lib/payrollApi';
 import { cn } from '@/lib/cn';
-import {
-  Button,
-  DataTable,
-  ErrorState,
-  Skeleton,
-  StatusPill,
-  useToast,
-} from '@/components/ui';
+import { DataTable, ErrorState, Skeleton, StatusPill, useToast } from '@/components/ui';
 import { AskAssistantWidget } from './AskAssistantWidget';
 import { OfficeFloorMap } from './OfficeFloorMap';
 
-type RailView = 'mission' | 'charts' | 'audit';
+type RailView = 'overview' | 'charts' | 'audit';
 
 /**
- * Admin Dashboard — "Mission Control"
- * Mood: Deep Peacock (#0F4C4A) with Marigold (#F2A900) accents on a dark surface.
- * Navigation: Slim icon rail on the left (labels on hover & focus).
- * Hero: Live office floor map (left) + "Needs your decision" approval stack (right).
+ * Admin Dashboard — Executive Control (Atrium-inspired)
+ * Sleek dark graphite-peacock surface, hairline borders, calm typography,
+ * slim left icon rail, live room presence + 1-click decision stack.
  */
 export function ControlRoomView() {
   const { pushToast } = useToast();
   const qc = useQueryClient();
-  const [view, setView] = useState<RailView>('mission');
+  const [view, setView] = useState<RailView>('overview');
 
   const crQuery = useQuery({
     queryKey: ['dashboard', 'control-room'],
@@ -97,14 +89,14 @@ export function ControlRoomView() {
 
   if (crQuery.isPending) {
     return (
-      <div className="space-y-4 rounded-[10px] border-[1.5px] border-[#265653] bg-[#0B1717] p-5">
+      <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0E1212] p-6">
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <Skeleton className="h-72 w-full bg-[#142928] xl:col-span-2" />
-          <Skeleton className="h-72 w-full bg-[#142928]" />
+          <Skeleton className="h-72 w-full rounded-xl bg-white/[0.06] xl:col-span-2" />
+          <Skeleton className="h-72 w-full rounded-xl bg-white/[0.06]" />
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-24 w-full bg-[#142928]" />
+            <Skeleton key={i} className="h-24 w-full rounded-xl bg-white/[0.06]" />
           ))}
         </div>
       </div>
@@ -134,25 +126,28 @@ export function ControlRoomView() {
     to?: string;
   }> = [
     {
-      id: 'floor',
-      label: 'Floor & Decisions',
+      id: 'overview',
+      label: 'Overview',
       icon: LayoutGrid,
-      active: view === 'mission',
-      onClick: () => setView('mission'),
+      active: view === 'overview',
+      onClick: () => setView('overview'),
     },
     {
       id: 'approvals',
-      label: 'Approvals',
+      label: 'Decisions',
       icon: Inbox,
       badge: data.kpis.pendingApprovalsTotal || undefined,
       onClick: () => {
-        setView('mission');
-        setTimeout(() => document.getElementById('mc-approvals')?.scrollIntoView({ behavior: 'smooth' }), 40);
+        setView('overview');
+        setTimeout(
+          () => document.getElementById('exec-decisions')?.scrollIntoView({ behavior: 'smooth' }),
+          40,
+        );
       },
     },
     {
       id: 'charts',
-      label: 'Trends & Charts',
+      label: 'Analytics',
       icon: Activity,
       active: view === 'charts',
       onClick: () => setView('charts'),
@@ -164,60 +159,48 @@ export function ControlRoomView() {
       active: view === 'audit',
       onClick: () => setView('audit'),
     },
-    {
-      id: 'setup',
-      label: 'Company Setup',
-      icon: Building2,
-      to: '/company-setup',
-    },
-    {
-      id: 'directory',
-      label: 'Directory',
-      icon: Users,
-      to: '/employees',
-    },
+    { id: 'setup', label: 'Company Setup', icon: Building2, to: '/company-setup' },
+    { id: 'directory', label: 'Directory', icon: Users, to: '/employees' },
   ];
 
-  const attendanceRatio = Math.min(Math.max(data.kpis.attendanceRatePercent, 0), 100);
+  const attendancePct = Math.min(Math.max(data.kpis.attendanceRatePercent, 0), 100);
   const approvalCap = Math.max(data.kpis.pendingApprovalsTotal, 1);
 
   return (
-    <div className="relative pb-20">
+    <div className="w-full flex-1 pb-16">
       <section
-        aria-label="Admin Mission Control"
-        className="flex flex-col overflow-hidden rounded-[10px] border-[1.5px] border-[#2A625E] bg-[#0B1717] text-[#F4F5EF] shadow-paper-md md:flex-row"
+        aria-label="Admin Executive Control"
+        className="flex w-full flex-col text-[#F2F4F3] md:flex-row"
       >
-        {/* Slim left icon rail (labels shown on hover & keyboard focus) */}
+        {/* Slim minimal left rail */}
         <nav
-          aria-label="Mission Control rail"
-          className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b-[1.5px] border-[#1F4A47] bg-[#0F4C4A] p-2 md:w-16 md:flex-col md:items-center md:border-r-[1.5px] md:border-b-0 md:overflow-visible md:py-4"
+          aria-label="Executive navigation"
+          className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b border-white/[0.07] bg-[#0B0F0F] p-2.5 md:w-[68px] md:flex-col md:items-center md:overflow-visible md:border-r md:border-b-0 md:py-5"
         >
           {railItems.map((item) => {
             const Icon = item.icon;
-            const classes = cn(
-              'group relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-[1.5px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2A900]',
+            const cls = cn(
+              'group relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A9D8F]',
               item.active
-                ? 'border-[#16201F] bg-[#F2A900] text-[#16201F]'
-                : 'border-transparent text-[#F4F5EF]/90 hover:border-[#F2A900]/50 hover:bg-white/10',
+                ? 'bg-white/[0.12] text-[#F2F4F3]'
+                : 'text-[#8B9A97] hover:bg-white/[0.06] hover:text-[#E8EEEC]',
             );
-
-            const content = (
+            const inner = (
               <>
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 {item.badge ? (
-                  <span className="tabular-mono absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-[#16201F] bg-[#B83A20] px-1 text-[10px] font-bold text-white">
+                  <span className="tabular-mono absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5A93B] px-1 text-[9px] font-bold text-[#141717]">
                     {item.badge}
                   </span>
                 ) : null}
-                <span className="pointer-events-none absolute left-14 z-30 hidden rounded-[4px] border-[1.5px] border-[#16201F] bg-[#F2A900] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#16201F] opacity-0 shadow-paper-xs transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:block">
+                <span className="pointer-events-none absolute left-13 z-30 hidden rounded-lg border border-white/10 bg-[#1B2121] px-2.5 py-1 text-xs font-medium whitespace-nowrap text-[#F2F4F3] opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:block">
                   {item.label}
                 </span>
               </>
             );
-
             return item.to ? (
-              <Link key={item.id} to={item.to} aria-label={item.label} className={classes}>
-                {content}
+              <Link key={item.id} to={item.to} aria-label={item.label} className={cls}>
+                {inner}
               </Link>
             ) : (
               <button
@@ -226,71 +209,74 @@ export function ControlRoomView() {
                 aria-label={item.label}
                 aria-current={item.active ? 'page' : undefined}
                 onClick={item.onClick}
-                className={classes}
+                className={cls}
               >
-                {content}
+                {inner}
               </button>
             );
           })}
         </nav>
 
-        {/* Main stage */}
-        <div className="flex-1 space-y-6 p-4 sm:p-6">
-          {/* Compact header */}
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#1F4A47] pb-4">
-            <div>
-              <p className="tabular-mono text-xs font-bold tracking-widest text-[#F2A900] uppercase">
-                Admin · Mission Control
+        {/* Main executive canvas */}
+        <div className="flex-1 space-y-6 p-5 sm:p-7">
+          {/* Calm header */}
+          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-5">
+            <div className="space-y-1">
+              <p className="inline-flex items-center gap-2 text-xs font-medium text-[#8B9A97]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#2A9D8F]" aria-hidden="true" />
+                Executive Control · {data.dateKey}
               </p>
-              <h1 className="font-display text-2xl font-bold text-[#F4F5EF] sm:text-3xl">
-                {view === 'mission'
-                  ? 'Live office & decisions'
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-[#F5F7F6] sm:text-3xl">
+                {view === 'overview'
+                  ? 'Overview'
                   : view === 'charts'
-                    ? 'Workforce & payroll trends'
-                    : 'Security & audit trail'}
+                    ? 'Analytics'
+                    : 'Audit trail'}
               </h1>
             </div>
-            <Link to="/payroll">
-              <Button variant="highlight" size="sm">
-                Review payroll
-              </Button>
+            <Link
+              to="/payroll"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F2F4F3] px-4 py-2 text-sm font-medium text-[#111515] transition-colors hover:bg-white"
+            >
+              <span>Review payroll</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-          </div>
+          </header>
 
-          {view === 'mission' ? (
+          {view === 'overview' ? (
             <>
-              {/* Hero: Floor Map (left) + Needs your decision stack (right) */}
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
-                <div className="space-y-3 rounded-[8px] border-[1.5px] border-[#265653] bg-[#0F2221] p-4">
+              {/* Hero bento: Floor Map + Decision Stack */}
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,1fr)]">
+                <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#131717] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-display text-base font-bold text-[#F4F5EF]">
-                      Live office floor map
+                    <h2 className="font-display text-sm font-semibold text-[#F2F4F3]">
+                      Live department presence
                     </h2>
-                    <span className="tabular-mono text-xs text-[#B9D0CD]">
-                      {data.rooms.length} room(s) · {data.kpis.headcount} active
+                    <span className="tabular-mono text-xs text-[#8B9A97]">
+                      {data.rooms.length} departments · {data.kpis.headcount} active
                     </span>
                   </div>
-                  <OfficeFloorMap rooms={data.rooms} />
+                  <OfficeFloorMap rooms={data.rooms} theme="dark" />
                 </div>
 
                 <aside
-                  id="mc-approvals"
+                  id="exec-decisions"
                   aria-label="Needs your decision"
-                  className="flex flex-col gap-3 rounded-[8px] border-[1.5px] border-[#F2A900] bg-[#102625] p-4"
+                  className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#131717] p-5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-base font-bold text-[#F4F5EF]">
+                    <h2 className="font-display text-sm font-semibold text-[#F2F4F3]">
                       Needs your decision
                     </h2>
-                    <span className="tabular-mono rounded-[4px] border border-[#16201F] bg-[#F2A900] px-2 py-0.5 text-xs font-bold text-[#16201F]">
+                    <span className="tabular-mono rounded-full bg-[#E5A93B]/15 px-2.5 py-0.5 text-xs font-semibold text-[#E5A93B]">
                       {data.kpis.pendingApprovalsTotal}
                     </span>
                   </div>
 
                   {pendingQuery.isPending ? (
-                    <div className="space-y-2">
-                      <Skeleton className="h-16 w-full bg-[#193836]" />
-                      <Skeleton className="h-16 w-full bg-[#193836]" />
+                    <div className="space-y-2.5">
+                      <Skeleton className="h-16 w-full rounded-xl bg-white/[0.06]" />
+                      <Skeleton className="h-16 w-full rounded-xl bg-white/[0.06]" />
                     </div>
                   ) : pendingQuery.isError ? (
                     <ErrorState
@@ -298,77 +284,64 @@ export function ControlRoomView() {
                       onRetry={() => void pendingQuery.refetch()}
                     />
                   ) : pendingUsers.length === 0 ? (
-                    <div className="rounded-[6px] border-[1.5px] border-dashed border-[#2C6B67] bg-[#0B1717] p-4 text-sm text-[#B9D0CD]">
-                      <p className="inline-flex items-center gap-1.5 font-semibold text-[#F4F5EF]">
-                        <CheckCircle2 className="h-4 w-4 text-[#6BC482]" aria-hidden="true" />
-                        No pending account approvals
+                    <div className="rounded-xl border border-dashed border-white/10 bg-[#0E1212] p-4 text-sm text-[#8B9A97]">
+                      <p className="font-medium text-[#E8EEEC]">All caught up</p>
+                      <p className="mt-1 text-xs">
+                        Pending HR and employee signup requests will appear here.
                       </p>
-                      <p className="mt-1 text-xs">HR and employee requests appear here.</p>
                     </div>
                   ) : (
-                    <ul className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+                    <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
                       {pendingUsers.map((u: AuthUserDto) => (
                         <li
                           key={u.id}
-                          className="space-y-2 rounded-[6px] border-[1.5px] border-[#2C6B67] bg-[#0B1717] p-3 text-sm"
+                          className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#171C1C] p-3"
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-[#F4F5EF]">{u.name}</p>
-                              <p className="tabular-mono truncate text-xs text-[#B9D0CD]">
-                                {u.email}
-                              </p>
-                            </div>
-                            <StatusPill
-                              tone={u.role === 'hr' ? 'highlight' : 'primary'}
-                              icon={
-                                u.role === 'hr' ? (
-                                  <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                                ) : undefined
-                              }
-                              label={ROLE_LABELS[u.role]}
-                            />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#F2F4F3]">{u.name}</p>
+                            <p className="tabular-mono truncate text-xs text-[#8B9A97]">
+                              {ROLE_LABELS[u.role]} · {u.email}
+                            </p>
                           </div>
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="leaf"
-                              leftIcon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Approve ${u.name}`}
                               onClick={() => decideMutation.mutate({ id: u.id, decision: 'approve' })}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#2A9D8F]/20 text-[#5EC2B7] transition-colors hover:bg-[#2A9D8F] hover:text-[#0B1413]"
                             >
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              leftIcon={<XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Reject ${u.name}`}
                               onClick={() => decideMutation.mutate({ id: u.id, decision: 'reject' })}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 transition-colors hover:bg-rose-500 hover:text-white"
                             >
-                              Reject
-                            </Button>
+                              <X className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </div>
                         </li>
                       ))}
                     </ul>
                   )}
 
-                  {/* Quick decision queues */}
-                  <div className="mt-auto grid grid-cols-1 gap-2 border-t border-[#265653] pt-3">
+                  <div className="mt-auto space-y-2 border-t border-white/[0.07] pt-3">
                     <Link
                       to="/leave"
-                      className="flex items-center justify-between rounded-[6px] border border-[#2C6B67] bg-[#0B1717] px-3 py-2 text-sm text-[#F4F5EF] transition-colors hover:border-[#F2A900]"
+                      className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#171C1C] px-3.5 py-2.5 text-sm text-[#D4DFDD] transition-colors hover:border-white/20 hover:text-white"
                     >
-                      <span>Leave requests</span>
-                      <span className="tabular-mono font-bold text-[#F2A900]">
+                      <span>Pending leave requests</span>
+                      <span className="tabular-mono text-xs font-semibold text-[#E5A93B]">
                         {data.kpis.pendingLeaveRequests}
                       </span>
                     </Link>
                     <Link
                       to="/attendance"
-                      className="flex items-center justify-between rounded-[6px] border border-[#2C6B67] bg-[#0B1717] px-3 py-2 text-sm text-[#F4F5EF] transition-colors hover:border-[#F2A900]"
+                      className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#171C1C] px-3.5 py-2.5 text-sm text-[#D4DFDD] transition-colors hover:border-white/20 hover:text-white"
                     >
                       <span>Attendance corrections</span>
-                      <span className="tabular-mono font-bold text-[#F2A900]">
+                      <span className="tabular-mono text-xs font-semibold text-[#E5A93B]">
                         {data.kpis.pendingCorrections}
                       </span>
                     </Link>
@@ -376,203 +349,268 @@ export function ControlRoomView() {
                 </aside>
               </div>
 
-              {/* Large KPI strip with honest real trend lines / proportional bars */}
+              {/* Refined KPI strip */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <MissionKpiCard
+                <ExecKpi
                   label="Headcount"
                   value={String(data.kpis.headcount)}
-                  detail="Active employees"
-                  accent="peacock"
+                  sub="Active employees"
                 >
                   {data.headcountTrend.length >= 2 ? (
-                    <div className="h-10 w-full">
+                    <div className="h-9 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={data.headcountTrend}>
-                          <Line
+                        <AreaChart data={data.headcountTrend}>
+                          <Area
                             type="monotone"
                             dataKey="headcount"
-                            stroke="#F2A900"
-                            strokeWidth={2}
-                            dot={false}
+                            stroke="#2A9D8F"
+                            strokeWidth={1.75}
+                            fill="#2A9D8F"
+                            fillOpacity={0.14}
                             isAnimationActive={false}
                           />
-                        </LineChart>
+                        </AreaChart>
                       </ResponsiveContainer>
                     </div>
                   ) : null}
-                </MissionKpiCard>
+                </ExecKpi>
 
-                <MissionKpiCard
+                <ExecKpi
                   label="Attendance today"
                   value={`${data.kpis.attendanceRatePercent}%`}
-                  detail={`${data.kpis.attendanceTodayCount} marked · P:${data.kpis.presentToday} L:${data.kpis.lateToday} R:${data.kpis.remoteToday}`}
-                  accent="leaf"
+                  sub={`${data.kpis.presentToday} in · ${data.kpis.lateToday} late · ${data.kpis.remoteToday} remote`}
                 >
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#1C3B39]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="h-full bg-[#6BC482]"
-                      style={{ width: `${attendanceRatio}%` }}
+                      className="h-full rounded-full bg-emerald-400"
+                      style={{ width: `${attendancePct}%` }}
                     />
                   </div>
-                </MissionKpiCard>
+                </ExecKpi>
 
-                <MissionKpiCard
-                  label="Pending approvals"
+                <ExecKpi
+                  label="Pending queue"
                   value={String(data.kpis.pendingApprovalsTotal)}
-                  detail={`Acc:${data.kpis.pendingAccountRequests} Lv:${data.kpis.pendingLeaveRequests} Cor:${data.kpis.pendingCorrections}`}
-                  accent="marigold"
+                  sub={`${data.kpis.pendingAccountRequests} acc · ${data.kpis.pendingLeaveRequests} lv · ${data.kpis.pendingCorrections} cor`}
                 >
-                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#1C3B39]">
+                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="bg-[#F2A900]"
+                      className="bg-[#E5A93B]"
                       style={{ width: `${(data.kpis.pendingAccountRequests / approvalCap) * 100}%` }}
                     />
                     <div
-                      className="bg-[#5EC2B7]"
+                      className="bg-[#2A9D8F]"
                       style={{ width: `${(data.kpis.pendingLeaveRequests / approvalCap) * 100}%` }}
                     />
                     <div
-                      className="bg-[#E27B63]"
+                      className="bg-rose-400"
                       style={{ width: `${(data.kpis.pendingCorrections / approvalCap) * 100}%` }}
                     />
                   </div>
-                </MissionKpiCard>
+                </ExecKpi>
 
-                <MissionKpiCard
+                <ExecKpi
                   label="Attrition"
                   value={`${data.kpis.attritionPercent}%`}
-                  detail={`${data.kpis.offboardedCount} offboarded`}
-                  accent="brick"
+                  sub={`${data.kpis.offboardedCount} offboarded`}
                 >
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#1C3B39]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="h-full bg-[#E27B63]"
+                      className="h-full rounded-full bg-rose-400"
                       style={{ width: `${Math.min(data.kpis.attritionPercent, 100)}%` }}
                     />
                   </div>
-                </MissionKpiCard>
+                </ExecKpi>
 
-                <MissionKpiCard
-                  label="Monthly payroll"
+                <ExecKpi
+                  label="Latest payroll"
                   value={latestRun ? formatInr(latestRun.totalNet) : '—'}
-                  detail={
+                  sub={
                     payrollRunsQuery.isPending
                       ? 'Loading…'
                       : latestRun
                         ? `${latestRun.month}/${latestRun.year} · ${latestRun.status}`
-                        : 'No payroll runs yet'
+                        : 'No runs yet'
                   }
-                  accent="marigold"
                 >
                   {payrollSpark.length >= 2 ? (
-                    <div className="h-10 w-full">
+                    <div className="h-9 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={payrollSpark}>
-                          <Line
+                        <AreaChart data={payrollSpark}>
+                          <Area
                             type="monotone"
                             dataKey="total"
-                            stroke="#F2A900"
-                            strokeWidth={2}
-                            dot={false}
+                            stroke="#E5A93B"
+                            strokeWidth={1.75}
+                            fill="#E5A93B"
+                            fillOpacity={0.14}
                             isAnimationActive={false}
                           />
-                        </LineChart>
+                        </AreaChart>
                       </ResponsiveContainer>
                     </div>
                   ) : null}
-                </MissionKpiCard>
+                </ExecKpi>
               </div>
             </>
           ) : null}
 
-          {view === 'mission' || view === 'charts' ? (
+          {view === 'overview' || view === 'charts' ? (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <DarkChartCard title="Headcount trend (6 months)">
-                <div className="h-56 w-full">
+              <ChartPanel title="Headcount trend" subtitle="Last 6 months">
+                <div className="h-52 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={data.headcountTrend}>
-                      <CartesianGrid stroke="#1F4A47" strokeDasharray="3 3" />
-                      <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#D5E5E2' }} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#D5E5E2' }} />
-                      <Tooltip />
-                      <Line
+                    <AreaChart data={data.headcountTrend}>
+                      <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                      <XAxis
+                        dataKey="month"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: '#8B9A97' }}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: '#8B9A97' }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          background: '#171C1C',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: 10,
+                          color: '#F2F4F3',
+                        }}
+                      />
+                      <Area
                         type="monotone"
                         dataKey="headcount"
-                        stroke="#F2A900"
-                        strokeWidth={2.5}
-                        dot={{ fill: '#F2A900', stroke: '#0B1717', strokeWidth: 1.5, r: 4 }}
+                        stroke="#2A9D8F"
+                        strokeWidth={2}
+                        fill="#2A9D8F"
+                        fillOpacity={0.16}
                       />
-                    </LineChart>
+                    </AreaChart>
                   </ResponsiveContainer>
                 </div>
-              </DarkChartCard>
+              </ChartPanel>
 
-              <DarkChartCard title="Payroll run net totals (INR)">
+              <ChartPanel title="Payroll net totals" subtitle="Per run (INR)">
                 {payrollRunsQuery.isPending ? (
-                  <Skeleton className="h-56 w-full bg-[#193836]" />
+                  <Skeleton className="h-52 w-full rounded-xl bg-white/[0.06]" />
                 ) : payrollSpark.length === 0 ? (
-                  <div className="flex h-56 items-center justify-center text-sm text-[#B9D0CD]">
+                  <div className="flex h-52 items-center justify-center text-sm text-[#8B9A97]">
                     No payroll runs created yet.
                   </div>
                 ) : (
-                  <div className="h-56 w-full">
+                  <div className="h-52 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={payrollSpark}>
-                        <CartesianGrid stroke="#1F4A47" strokeDasharray="3 3" />
-                        <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#D5E5E2' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#D5E5E2' }} />
-                        <Tooltip />
-                        <Bar dataKey="total" fill="#F2A900" stroke="#16201F" strokeWidth={1.5} />
+                        <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                        <XAxis
+                          dataKey="label"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: '#8B9A97' }}
+                        />
+                        <YAxis
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: '#8B9A97' }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            background: '#171C1C',
+                            border: '1px solid rgba(255,255,255,0.12)',
+                            borderRadius: 10,
+                            color: '#F2F4F3',
+                          }}
+                        />
+                        <Bar dataKey="total" fill="#E5A93B" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 )}
-              </DarkChartCard>
+              </ChartPanel>
 
-              <DarkChartCard title="Department split">
+              <ChartPanel title="Department split" subtitle="Active headcount">
                 {data.departmentSplit.length === 0 ? (
-                  <div className="flex h-56 items-center justify-center text-sm text-[#B9D0CD]">
+                  <div className="flex h-52 items-center justify-center text-sm text-[#8B9A97]">
                     Assign employees to departments to populate this chart.
                   </div>
                 ) : (
-                  <div className="h-56 w-full">
+                  <div className="h-52 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.departmentSplit}>
-                        <CartesianGrid stroke="#1F4A47" strokeDasharray="3 3" />
-                        <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#D5E5E2' }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#D5E5E2' }} />
-                        <Tooltip />
-                        <Bar dataKey="count" fill="#2A9D8F" stroke="#0B1717" strokeWidth={1.5} />
+                        <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                        <XAxis
+                          dataKey="name"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: '#8B9A97' }}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: '#8B9A97' }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            background: '#171C1C',
+                            border: '1px solid rgba(255,255,255,0.12)',
+                            borderRadius: 10,
+                            color: '#F2F4F3',
+                          }}
+                        />
+                        <Bar dataKey="count" fill="#2A9D8F" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 )}
-              </DarkChartCard>
+              </ChartPanel>
 
-              <DarkChartCard title="Leave pattern (days)">
+              <ChartPanel title="Leave pattern" subtitle="Approved & pending days">
                 {data.leavePattern.length === 0 ? (
-                  <div className="flex h-56 items-center justify-center text-sm text-[#B9D0CD]">
-                    Approved or pending leave requests appear here.
+                  <div className="flex h-52 items-center justify-center text-sm text-[#8B9A97]">
+                    Leave activity will appear here once submitted.
                   </div>
                 ) : (
-                  <div className="h-56 w-full">
+                  <div className="h-52 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.leavePattern}>
-                        <CartesianGrid stroke="#1F4A47" strokeDasharray="3 3" />
-                        <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#D5E5E2' }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#D5E5E2' }} />
-                        <Tooltip />
-                        <Bar dataKey="days" fill="#E9C46A" stroke="#0B1717" strokeWidth={1.5} />
+                        <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                        <XAxis
+                          dataKey="name"
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: '#8B9A97' }}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 11, fill: '#8B9A97' }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            background: '#171C1C',
+                            border: '1px solid rgba(255,255,255,0.12)',
+                            borderRadius: 10,
+                            color: '#F2F4F3',
+                          }}
+                        />
+                        <Bar dataKey="days" fill="#5EC2B7" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 )}
-              </DarkChartCard>
+              </ChartPanel>
             </div>
           ) : null}
 
           {view === 'audit' ? (
-            <div className="rounded-[8px] border-[1.5px] border-[#265653] bg-surface p-4 text-ink">
+            <div className="rounded-2xl border border-white/[0.08] bg-white p-4 text-[#171717] dark:bg-[#131717] dark:text-[#F2F4F3]">
               <DataTable<AuditLogDto>
                 caption="Admin audit log"
                 rows={auditQuery.data ?? []}
@@ -615,7 +653,7 @@ export function ControlRoomView() {
           {
             label: 'What needs my approval?',
             localAnswer: () =>
-              `You currently have ${data.kpis.pendingApprovalsTotal} pending item(s): ${data.kpis.pendingAccountRequests} account request(s), ${data.kpis.pendingLeaveRequests} leave request(s), and ${data.kpis.pendingCorrections} attendance correction(s).`,
+              `You have ${data.kpis.pendingApprovalsTotal} pending item(s): ${data.kpis.pendingAccountRequests} account request(s), ${data.kpis.pendingLeaveRequests} leave request(s), and ${data.kpis.pendingCorrections} attendance correction(s).`,
           },
           {
             label: 'Who is absent or late today?',
@@ -629,45 +667,42 @@ export function ControlRoomView() {
   );
 }
 
-function MissionKpiCard({
+function ExecKpi({
   label,
   value,
-  detail,
-  accent,
+  sub,
   children,
 }: {
   label: string;
   value: string;
-  detail: string;
-  accent: 'peacock' | 'leaf' | 'marigold' | 'brick';
+  sub: string;
   children?: React.ReactNode;
 }) {
-  const bar = {
-    peacock: 'bg-[#2A9D8F]',
-    leaf: 'bg-[#6BC482]',
-    marigold: 'bg-[#F2A900]',
-    brick: 'bg-[#E27B63]',
-  }[accent];
-
   return (
-    <div className="flex flex-col justify-between overflow-hidden rounded-[8px] border-[1.5px] border-[#265653] bg-[#0F2221]">
-      <div className={cn('h-1.5 w-full', bar)} />
-      <div className="space-y-2 p-3.5">
-        <p className="text-xs font-semibold tracking-wider text-[#B9D0CD] uppercase">{label}</p>
-        <p className="tabular-mono text-2xl font-bold text-[#F4F5EF]">{value}</p>
-        {children}
-        <p className="tabular-mono text-xs text-[#9BBAB6]">{detail}</p>
-      </div>
+    <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-white/[0.08] bg-[#131717] p-4">
+      <p className="text-xs font-medium text-[#8B9A97]">{label}</p>
+      <p className="tabular-mono text-2xl font-semibold tracking-tight text-[#F5F7F6]">{value}</p>
+      {children}
+      <p className="tabular-mono text-[11px] text-[#7D8C89]">{sub}</p>
     </div>
   );
 }
 
-function DarkChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+function ChartPanel({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-3 rounded-[8px] border-[1.5px] border-[#265653] bg-[#0F2221] p-4">
-      <h3 className="font-display text-xs font-bold tracking-wider text-[#F2A900] uppercase">
-        {title}
-      </h3>
+    <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#131717] p-5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-display text-sm font-semibold text-[#F2F4F3]">{title}</h3>
+        <span className="text-xs text-[#7D8C89]">{subtitle}</span>
+      </div>
       {children}
     </div>
   );

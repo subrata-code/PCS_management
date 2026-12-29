@@ -5,11 +5,9 @@ import type { AskHrCitation, Role } from '@office-pulse/shared';
 import { ApiClientError } from '@/lib/api';
 import { aiApi } from '@/lib/aiApi';
 import { cn } from '@/lib/cn';
-import { Button, InlineBanner } from '@/components/ui';
 
 export interface SuggestedQuestion {
   label: string;
-  /** Optional real-data answer read ONLY from already-loaded dashboard queries. */
   localAnswer?: () => string;
 }
 
@@ -26,27 +24,25 @@ export interface AskAssistantWidgetProps {
   role: Role;
   accent?: 'peacock' | 'brick' | 'leaf';
   suggestedQuestions: SuggestedQuestion[];
-  /** Extra Tailwind bottom positioning (e.g. to clear Employee floating dock). */
   buttonOffsetClass?: string;
 }
 
-const BUTTON_ACCENT: Record<'peacock' | 'brick' | 'leaf', string> = {
-  peacock: 'bg-marigold text-marigold-on border-border-strong',
-  brick: 'bg-brick text-brick-on border-border-strong',
-  leaf: 'bg-leaf text-leaf-on border-border-strong',
+const TRIGGER_STYLE: Record<'peacock' | 'brick' | 'leaf', string> = {
+  peacock: 'bg-[#111717] text-white border border-white/15 hover:bg-[#1A2424]',
+  brick: 'bg-[#18181B] text-white border border-black/10 hover:bg-[#27272A]',
+  leaf: 'bg-[#16201F] text-white border border-black/10 hover:bg-[#223230]',
 };
 
-const HEADER_ACCENT: Record<'peacock' | 'brick' | 'leaf', string> = {
-  peacock: 'bg-peacock text-peacock-on',
-  brick: 'bg-brick text-brick-on',
-  leaf: 'bg-leaf text-leaf-on',
+const DOT_COLOR: Record<'peacock' | 'brick' | 'leaf', string> = {
+  peacock: 'text-[#5EC2B7]',
+  brick: 'text-[#E07A62]',
+  leaf: 'text-[#6BC482]',
 };
 
 /**
- * Floating "Ask me anything" AI assistant shared across all three dashboards.
- * - Connects to existing POST /api/ai/ask-hr (no backend changes).
- * - Answers role-specific live-data chips strictly from already-loaded dashboard data.
- * - Full-screen panel on mobile, closes on Escape.
+ * Refined Executive "Ask me anything" floating assistant.
+ * Sleek minimal trigger, hairline borders, soft ambient shadow, Escape to close,
+ * full-screen on mobile. Zero backend changes.
  */
 export function AskAssistantWidget({
   role,
@@ -87,24 +83,14 @@ export function AskAssistantWidget({
     if (!trimmed || typing) return;
     setError(null);
     setInput('');
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      sender: 'user',
-      text: trimmed,
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, sender: 'user', text: trimmed }]);
 
     if (localAnswer) {
       setTyping(true);
       setTimeout(() => {
         setMessages((prev) => [
           ...prev,
-          {
-            id: `a-${Date.now()}`,
-            sender: 'assistant',
-            text: localAnswer(),
-            source: 'live',
-          },
+          { id: `a-${Date.now()}`, sender: 'assistant', text: localAnswer(), source: 'live' },
         ]);
         setTyping(false);
       }, 180);
@@ -144,12 +130,12 @@ export function AskAssistantWidget({
           onClick={() => setOpen(true)}
           aria-label="Ask me anything"
           className={cn(
-            'fixed z-40 inline-flex items-center gap-2 rounded-full border-[1.5px] px-4 py-2.5 text-sm font-bold shadow-paper-md transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold',
-            BUTTON_ACCENT[accent],
+            'fixed z-40 inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium shadow-[0_8px_24px_rgba(16,24,40,0.18)] transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500',
+            TRIGGER_STYLE[accent],
             buttonOffsetClass,
           )}
         >
-          <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Sparkles className={cn('h-4 w-4 shrink-0', DOT_COLOR[accent])} aria-hidden="true" />
           <span>Ask me anything</span>
         </button>
       ) : null}
@@ -159,19 +145,18 @@ export function AskAssistantWidget({
           role="dialog"
           aria-modal="false"
           aria-label="Office Pulse AI Assistant"
-          className="fixed inset-0 z-50 flex flex-col border-[1.5px] border-border-strong bg-surface text-ink shadow-paper-lg sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[540px] sm:w-[380px] sm:rounded-[10px]"
+          className="fixed inset-0 z-50 flex flex-col border border-black/[0.08] bg-white text-[#171717] shadow-[0_24px_48px_rgba(16,24,40,0.18)] sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[520px] sm:w-[380px] sm:rounded-2xl dark:border-white/10 dark:bg-[#141717] dark:text-[#F2F4F3]"
         >
-          <header
-            className={cn(
-              'flex items-center justify-between gap-2 border-b-[1.5px] border-border-strong px-4 py-3 sm:rounded-t-[8px]',
-              HEADER_ACCENT[accent],
-            )}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <header className="flex items-center justify-between gap-2 border-b border-black/[0.06] px-4 py-3.5 dark:border-white/10">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#111717] text-white dark:bg-white/10">
+                <Sparkles className={cn('h-4 w-4', DOT_COLOR[accent])} aria-hidden="true" />
+              </span>
               <div className="min-w-0">
-                <p className="truncate font-display text-sm font-bold">Ask me anything</p>
-                <p className="tabular-mono text-[11px] opacity-90 uppercase">{role} assistant</p>
+                <p className="truncate font-display text-sm font-semibold">Ask me anything</p>
+                <p className="truncate text-[11px] text-[#6B7280] capitalize dark:text-[#9CA3AF]">
+                  {role} brief &amp; policy assistant
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -184,9 +169,9 @@ export function AskAssistantWidget({
                   }}
                   aria-label="Clear chat"
                   title="Clear chat"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-current/25 hover:bg-black/15"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-[#F3F4F6] hover:text-[#111827] dark:hover:bg-white/10 dark:hover:text-white"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               ) : null}
               <button
@@ -194,7 +179,7 @@ export function AskAssistantWidget({
                 onClick={() => setOpen(false)}
                 aria-label="Close assistant"
                 title="Close (Esc)"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-current/25 hover:bg-black/15"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#6B7280] transition-colors hover:bg-[#F3F4F6] hover:text-[#111827] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -204,17 +189,16 @@ export function AskAssistantWidget({
           <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
             {messages.length === 0 ? (
               <div className="space-y-3">
-                <p className="text-sm text-ink-muted">
-                  Ask a question about company policies, or pick a quick check below using your
-                  current dashboard data.
+                <p className="text-sm leading-relaxed text-[#6B7280] dark:text-[#9CA3AF]">
+                  Ask a policy question or run a quick status check from your live workspace data.
                 </p>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
                   {suggestedQuestions.map((sq) => (
                     <button
                       key={sq.label}
                       type="button"
                       onClick={() => void sendQuestion(sq.label, sq.localAnswer)}
-                      className="rounded-[6px] border-[1.5px] border-border-strong bg-surface-sunk px-3 py-2 text-left text-sm font-semibold text-ink transition-colors duration-150 hover:bg-surface-hover"
+                      className="rounded-xl border border-black/[0.08] bg-[#F9FAFB] px-3.5 py-2.5 text-left text-sm font-medium text-[#1F2937] transition-colors hover:border-black/20 hover:bg-[#F3F4F6] dark:border-white/10 dark:bg-white/5 dark:text-[#E5E7EB] dark:hover:bg-white/10"
                     >
                       {sq.label}
                     </button>
@@ -232,19 +216,21 @@ export function AskAssistantWidget({
                 >
                   <div
                     className={cn(
-                      'max-w-[90%] rounded-[8px] border-[1.5px] border-border-strong px-3 py-2 whitespace-pre-line',
+                      'max-w-[88%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line',
                       m.sender === 'user'
-                        ? 'bg-peacock text-peacock-on'
-                        : 'bg-surface-sunk text-ink',
+                        ? 'bg-[#111717] text-white dark:bg-[#2A9D8F] dark:text-[#0B1413]'
+                        : 'border border-black/[0.06] bg-[#F7F8F9] text-[#1F2937] dark:border-white/10 dark:bg-white/[0.06] dark:text-[#E5E7EB]',
                     )}
                   >
                     <p>{m.text}</p>
                     {m.citations && m.citations.length > 0 ? (
-                      <ul className="mt-2 space-y-1 border-t border-border-subtle pt-1.5 text-xs text-ink-muted">
+                      <ul className="mt-2 space-y-1 border-t border-black/[0.08] pt-2 text-xs text-[#6B7280] dark:border-white/10 dark:text-[#9CA3AF]">
                         {m.citations.map((c) => (
                           <li key={c.policyId}>
-                            <span className="font-semibold text-ink">{c.title}</span> ·{' '}
-                            {c.sectionTitle}
+                            <span className="font-medium text-[#111827] dark:text-white">
+                              {c.title}
+                            </span>{' '}
+                            · {c.sectionTitle}
                           </li>
                         ))}
                       </ul>
@@ -253,7 +239,7 @@ export function AskAssistantWidget({
                       <Link
                         to="/helpdesk"
                         onClick={() => setOpen(false)}
-                        className="mt-2 inline-flex items-center gap-1.5 rounded-[4px] border border-border-strong bg-marigold px-2.5 py-1 text-xs font-bold text-marigold-on"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#111717] px-2.5 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-[#111717]"
                       >
                         <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
                         Raise a Helpdesk ticket
@@ -261,9 +247,9 @@ export function AskAssistantWidget({
                     ) : null}
                   </div>
                   {m.source ? (
-                    <span className="tabular-mono text-[10px] text-ink-muted uppercase">
+                    <span className="px-1 text-[10px] font-medium text-[#9CA3AF]">
                       {m.source === 'live'
-                        ? 'Live dashboard snapshot'
+                        ? 'Live workspace snapshot'
                         : m.source === 'gemini'
                           ? 'Gemini AI · Policy KB'
                           : 'Policy KB search'}
@@ -277,16 +263,19 @@ export function AskAssistantWidget({
               <div
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-[8px] border-[1.5px] border-border-strong bg-surface-sunk px-3 py-2 text-xs text-ink-muted"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-black/[0.06] bg-[#F7F8F9] px-3.5 py-2.5 text-xs text-[#6B7280] dark:border-white/10 dark:bg-white/5 dark:text-[#9CA3AF]"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-peacock motion-safe:animate-pulse" />
-                <span className="h-1.5 w-1.5 rounded-full bg-marigold motion-safe:animate-pulse" />
-                <span className="h-1.5 w-1.5 rounded-full bg-leaf motion-safe:animate-pulse" />
-                <span>Thinking…</span>
+                <span className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" />
               </div>
             ) : null}
 
-            {error ? <InlineBanner tone="error">{error}</InlineBanner> : null}
+            {error ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                {error}
+              </div>
+            ) : null}
             <div ref={endRef} />
           </div>
 
@@ -295,26 +284,25 @@ export function AskAssistantWidget({
               e.preventDefault();
               void sendQuestion(input);
             }}
-            className="flex items-center gap-2 border-t-[1.5px] border-border-strong bg-surface-sunk p-3 sm:rounded-b-[8px]"
+            className="flex items-center gap-2 border-t border-black/[0.06] p-3 dark:border-white/10"
           >
             <input
               ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about policies…"
+              placeholder="Ask anything…"
               aria-label="Ask the assistant a question"
-              className="flex-1 rounded-[4px] border-[1.5px] border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-peacock"
+              className="flex-1 rounded-xl border border-black/[0.1] bg-[#F9FAFB] px-3.5 py-2 text-sm text-[#171717] placeholder:text-[#9CA3AF] focus:border-black/30 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-white/30"
             />
-            <Button
+            <button
               type="submit"
-              variant="primary"
-              size="sm"
-              loading={typing}
+              disabled={typing || !input.trim()}
               aria-label="Send question"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#111717] text-white transition-opacity disabled:opacity-40 dark:bg-white dark:text-[#111717]"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            </button>
           </form>
         </section>
       ) : null}
