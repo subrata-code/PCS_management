@@ -1,15 +1,22 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
+  Briefcase,
   Building2,
   CalendarCheck2,
+  Command,
   FileText,
   Home,
   IndianRupee,
+  Laptop,
   Layers,
+  LifeBuoy,
   LogOut,
+  Megaphone,
   Palette,
+  Sparkles,
+  Target,
   Ticket,
   User,
   Users,
@@ -18,6 +25,7 @@ import { ROLE_LABELS } from '@office-pulse/shared';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { Button, ClockBadge, StatusPill, ThemeToggle } from '@/components/ui';
+import { CommandBar } from '@/features/ai/CommandBar';
 
 const NAV_ITEMS = [
   { to: '/workspace', label: 'Workspace', icon: Home },
@@ -25,6 +33,12 @@ const NAV_ITEMS = [
   { to: '/leave', label: 'Leave', icon: Ticket },
   { to: '/payroll', label: 'Payroll', icon: IndianRupee },
   { to: '/documents', label: 'Documents', icon: FileText },
+  { to: '/recruitment', label: 'Hiring', icon: Briefcase },
+  { to: '/performance', label: 'Reviews', icon: Target },
+  { to: '/assets', label: 'Assets', icon: Laptop },
+  { to: '/helpdesk', label: 'Helpdesk', icon: LifeBuoy },
+  { to: '/announcements', label: 'Notices', icon: Megaphone },
+  { to: '/assistant', label: 'Ask HR', icon: Sparkles },
   { to: '/employees', label: 'Directory', icon: Users },
   { to: '/company-setup', label: 'Setup', icon: Building2 },
   { to: '/design-system', label: 'Specimen', icon: Palette },
@@ -33,6 +47,18 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const handleSignOut = async () => {
     await logout();
@@ -81,6 +107,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="hidden sm:inline-flex"
+              leftIcon={<Command className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => setCommandOpen(true)}
+            >
+              Ctrl+K
+            </Button>
             <ClockBadge className="text-ink hidden lg:inline-flex" />
             <ThemeToggle />
             {user ? (
@@ -135,6 +170,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+
+      <CommandBar open={commandOpen} onClose={() => setCommandOpen(false)} />
     </div>
   );
 }

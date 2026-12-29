@@ -7,3 +7,5 @@ export * from './org.js';
 export * from './attendance.js';
 export * from './dashboard.js';
 export * from './payroll.js';
+export * from './operations.js';
+export * from './ai.js';

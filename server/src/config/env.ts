@@ -47,6 +47,8 @@ const envSchema = z.object({
   EMAIL_REPLY_TO: z.string().trim().optional().default(''),
   APPS_SCRIPT_EMAIL_URL: z.string().trim().optional().default(''),
   APPS_SCRIPT_EMAIL_SECRET: z.string().trim().optional().default(''),
+  GEMINI_API_KEY: z.string().trim().optional().default(''),
+  GEMINI_MODEL: z.string().trim().default('gemini-2.5-flash'),
 });
 
 export interface AppConfig {
@@ -80,6 +82,8 @@ export interface AppConfig {
   emailReplyTo: string;
   appsScriptEmailUrl: string;
   appsScriptEmailSecret: string;
+  geminiApiKey: string;
+  geminiModel: string;
 }
 
 function resolveSecret(
@@ -164,5 +168,7 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
     emailReplyTo: data.EMAIL_REPLY_TO,
     appsScriptEmailUrl: data.APPS_SCRIPT_EMAIL_URL,
     appsScriptEmailSecret: data.APPS_SCRIPT_EMAIL_SECRET,
+    geminiApiKey: data.GEMINI_API_KEY,
+    geminiModel: data.GEMINI_MODEL || 'gemini-2.5-flash',
   };
 }

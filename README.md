@@ -3,68 +3,77 @@
 Production-quality MERN + TypeScript Employee Management System built phase by phase following [PROJECT_PROMPT.md](./PROJECT_PROMPT.md).
 
 ## Workspace Structure
-- `shared/` (`@office-pulse/shared`) — Shared constants, roles, Zod schemas, IST (`DD MMM YYYY`) and `INR` formatting helpers
-- `server/` (`@office-pulse/server`) — Express + TypeScript + Mongoose API, Zod env config, Helmet, CORS allow-list, rate limiting, request IDs, error envelope, `GET /api/health`
-- `client/` (`@office-pulse/client`) — React + Vite + TypeScript + Tailwind CSS v4, **Marigold and Peacock** light/dark design tokens, self-hosted `@fontsource` fonts, paper-object component library, and `/design-system` specimen sheet
+- `shared/` (`@office-pulse/shared`) — Shared constants, roles, RBAC matrix, Zod schemas, IST (`DD MMM YYYY`) and `INR` formatting helpers
+- `server/` (`@office-pulse/server`) — Express + TypeScript + Mongoose API, Zod env config, Helmet, CORS allow-list, CSRF double-submit cookies, rate limiting, AES-256-GCM field encryption, HMAC signed download URLs, request IDs, append-only audit logs, and server-side Gemini AI integration
+- `client/` (`@office-pulse/client`) — React + Vite + TypeScript + Tailwind CSS v4, **Marigold and Peacock** light/dark design tokens, self-hosted `@fontsource` fonts (`bricolage-grotesque`, `ibm-plex-sans`, `ibm-plex-mono`), route-level code splitting, paper-object component library, and global `Ctrl+K` command bar
 
-## Phase Status
-- **Phase 1: Setup, design tokens, component library** — complete
-- **Phase 2: Auth, roles, permissions, and tests for every role** — complete
-- **Phase 3: The Front Gate** — complete
-- **Phase 4: Company setup, employees, departments** — complete
-- **Phase 5: Attendance and leave** — complete
-- **Phase 6: Three dashboards with real data** — complete
-- **Phase 7: Payroll and documents** — complete
+## Phase Status (All 10 Complete)
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Setup, design tokens, component library | Complete |
+| 2 | Auth, roles, permissions, and tests for every role | Complete |
+| 3 | The Front Gate (interactive lanyard ID card, 3 doors, 3D flip) | Complete |
+| 4 | Company setup, employees, departments, CSV import | Complete |
+| 5 | Attendance and leave (IST server time, heatmap, clash warnings) | Complete |
+| 6 | Three dashboards with real data (Control Room, People Desk, My Desk) | Complete |
+| 7 | Payroll and documents (Draft→Reviewed→Approved→Locked, signed URLs) | Complete |
+| 8 | Recruitment, performance, assets, helpdesk, announcements | Complete |
+| 9 | AI features (Ask HR, Ctrl+K bar, clash insight, draft helper, weekly summary) | Complete |
+| 10 | Testing, accessibility, performance splitting, deployment, README | Complete |
 
 ### Frontend Routes
-- `/` — **The Front Gate** (interactive lanyard ID card, 3 doors, 3D flip, live preview, Skip animation, plain form on mobile `<768px`)
-- `/verify-email` — Email token verification
-- `/forgot-password` — Uniform password reset request
-- `/reset-password` — Password reset with token
-- `/workspace` — Role-routed real dashboard (**Control Room** for Admin, **People Desk** for HR, **My Desk** for Employee) + mandatory Admin TOTP 2FA gate
+- `/` — **The Front Gate** (interactive lanyard ID card, Employee/HR/Admin doors, 3D flip, live preview, Email OTP / 2FA challenge, Skip animation)
+- `/verify-email`, `/forgot-password`, `/reset-password` — Email verification and password reset flows
+- `/workspace` — Role-routed real dashboard (**Control Room** for Admin, **People Desk** for HR, **My Desk** for Employee)
 - `/attendance` — Hold-to-check-in, server IST hours, break timer, 70-day heatmap, corrections queue
 - `/leave` — Balance tickets, holiday/weekly-off aware leave apply, timeline, clash warnings, stamp approvals
 - `/payroll` — Configurable PF/ESI/PT/TDS (*verify with accounts team*), salary structures, `Draft → Reviewed → Approved → Locked` runs, printable PDF payslips
 - `/documents` — Private upload storage (MIME/size guards), Offer/Experience letter generator, 5-min expiring signed download links
+- `/recruitment` — Open roles, candidate pipeline (`applied → screening → interview → offer → joined → rejected`), referral-only isolation for Employees
+- `/performance` — Review cycles, self-reviews, Admin finalization (no self-review), goals, and team tasks for reporting managers
+- `/assets` — Admin inventory, HR/Admin assign & return, Employee assigned devices + issue reporting
+- `/helpdesk` — Ticket queue with threaded replies and priority/status tracking
+- `/announcements` — Notice board with pinning and idempotent **Acknowledge** stamps
+- `/assistant` — **Ask HR** (policy-grounded chat with citations & ticket handoff), **Draft Helper**, **Leave Clash Insight**, **Weekly Attendance Summary**, and **Policy Docs**
 - `/company-setup` — Admin/HR setup tabs (Departments, Designations, Shifts, Holidays, Leave Types, Locations)
-- `/employees` — Searchable Employee Directory with filters, Add modal, and Bulk CSV Import preview/commit
-- `/employees/:id` — 8-tab Manila Folder Employee Profile (masked PAN/Aadhaar/bank, Offboard modal)
-- `/design-system` — Phase 1 Marigold & Peacock specimen sheet
+- `/employees` & `/employees/:id` — Searchable Employee Directory, bulk CSV import, and 8-tab Manila Folder profile (masked PAN/Aadhaar/bank)
+- `/design-system` — Marigold and Peacock UI specimen sheet
 
-### Auth & Seed Admin (Phase 2)
-- Copy `.env.example` to `.env`, set `MONGODB_URI`, strong `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` (>= 32 chars), 32-byte base64 `DATA_ENCRYPTION_KEY`, and `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
-- Seed the first Admin account (no public Admin registration exists):
-  ```powershell
-  npm run seed -w @office-pulse/server
-  ```
-- First Admin sign-in requires enrolling TOTP 2FA (`/api/auth/2fa/setup` and `/api/auth/2fa/verify-setup`).
+## Security & AI Safety
+- Roles (`admin`, `hr`, `employee`) are always verified from MongoDB on every request; reporting manager is a relation between employees (never sees team salary).
+- Nobody can approve their own leave, salary change, attendance correction, account request, or performance review.
+- Aadhaar, PAN, and bank numbers are encrypted with AES-256-GCM and masked on screen.
+- Admin sign-in supports **Email OTP** (`AUTH_REQUIRE_ADMIN_EMAIL_OTP=true`) or **TOTP Authenticator 2FA** (`AUTH_REQUIRE_ADMIN_2FA=true`).
+- Private files require HMAC-SHA256 expiring download links served with `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
+- **AI safety:** Gemini is called strictly from the server; `sanitizeForAi` strips PAN, Aadhaar, bank numbers, and salary figures before outbound prompts; policy docs are wrapped as data inside `<policy_data>` tags; AI actions are rate-limited and audit-logged; the app falls back gracefully when `GEMINI_API_KEY` is unset or unreachable.
 
-### Phase 2 Key Endpoints
-- `/api/auth`: `register/employee`, `register/hr-request`, `verify-email`, `resend-verification`, `login`, `refresh`, `logout`, `forgot-password`, `reset-password`, `change-password`, `me`, `2fa/setup`, `2fa/verify-setup`, `2fa/disable`
-- `/api/users`: `directory`, `pending`, `:id/decision`, `:id/role`, `:id/manager`
-- `/api/invites`: employee-only invite creation, list, revoke (Admin/HR)
-- `/api/audit-logs`: append-only audit trail (Admin only)
-- `/api/access-check`: Phase 2 permission, self-approval, and reporting-manager policy checks (replaced/expanded by domain modules in Phases 4–8)
-
-### Quick Start
+## Quick Start
 1. Node.js >= 20 and npm >= 10 are required.
-2. Copy `.env.example` to `.env` and fill in `MONGODB_URI` when ready (Phase 1 runs without MongoDB and reports `disconnected (env unset)` on `/api/health` transparently).
-3. Install dependencies:
+2. Copy `.env.example` to `.env` and fill in `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `DATA_ENCRYPTION_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, and optional `GEMINI_API_KEY`.
+3. Install dependencies (on Windows/OneDrive, use `--ignore-scripts` if `esbuild.exe` hits a transient `EBUSY` lock):
    ```powershell
    npm install
    ```
-   > **Note (Windows / OneDrive):** If `esbuild`'s postinstall check fails with a transient `EBUSY` file lock while OneDrive/AV scans `esbuild.exe`, rerun with `npm install --ignore-scripts` (the native `@esbuild/win32-x64` binary installs as an optional dependency).
-4. Start both API and client:
+4. Seed the first Admin account (no public Admin registration exists):
    ```powershell
-   npm run dev
+   npm run seed -w @office-pulse/server
    ```
-   - Frontend (Specimen Sheet): `http://localhost:5173` (and `/design-system`)
+5. Build and run:
+   ```powershell
+   npm run build
+   node server/dist/index.js
+   npm run preview -w @office-pulse/client -- --host localhost --port 5173
+   ```
+   - Frontend: `http://localhost:5173`
    - API Health: `http://localhost:5000/api/health`
 
-### Scripts
+## Scripts
 - `npm run dev` — Build `shared`, then start Express (`:5000`) and Vite (`:5173`)
 - `npm run build` — Build `shared`, `server`, and `client`
 - `npm run typecheck` — Type-check all workspaces
 - `npm run lint` — ESLint across all workspaces
 - `npm run format:check` — Prettier formatting check
 - `npm test` — Run Vitest suites across `shared`, `server`, and `client`
+
+## Deployment
+See [DEPLOYMENT.md](./DEPLOYMENT.md), [Dockerfile](./Dockerfile), and [client/vercel.json](./client/vercel.json).

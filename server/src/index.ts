@@ -2,8 +2,10 @@ import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { loadConfig } from './config/env.js';
 import { MongooseAuthStore } from './services/mongooseAuthStore.js';
+import { MongooseOperationsStore } from './services/mongooseOperationsStore.js';
 import { MongooseOrgStore } from './services/mongooseOrgStore.js';
 import { MongoosePayrollStore } from './services/mongoosePayrollStore.js';
+import { MongoosePolicyStore } from './services/policyStore.js';
 import { MongooseWorkforceStore } from './services/mongooseWorkforceStore.js';
 
 async function main(): Promise<void> {
@@ -36,6 +38,8 @@ async function main(): Promise<void> {
     orgStore: new MongooseOrgStore(),
     workforceStore: new MongooseWorkforceStore(),
     payrollStore: new MongoosePayrollStore(),
+    operationsStore: new MongooseOperationsStore(),
+    policyStore: new MongoosePolicyStore(),
   });
   const server = app.listen(config.port, () => {
     console.log(
