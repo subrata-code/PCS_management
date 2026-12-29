@@ -6,6 +6,7 @@ import {
   Coffee,
   Fingerprint,
   LogOut,
+  MapPin,
   Play,
   Plus,
   XCircle,
@@ -40,6 +41,14 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui';
+
+import {
+  formatCoordsLabel,
+  formatCoordsNote,
+  useLiveLocation,
+} from './useLiveLocation';
+
+const HOLD_DURATION_MS = 5000;
 
 function fmtMinutes(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -85,6 +94,7 @@ function AttendanceInner() {
   const [holdProgress, setHoldProgress] = useState(0);
   const holdTimerRef = useRef<number | null>(null);
   const holdStartRef = useRef<number>(0);
+  const location = useLiveLocation();
 
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [corrOpen, setCorrOpen] = useState(false);
@@ -117,13 +127,13 @@ function AttendanceInner() {
   };
 
   const checkInMutation = useMutation({
-    mutationFn: () => attendanceApi.checkIn(workMode),
+    mutationFn: (notes: string) => attendanceApi.checkIn(workMode, notes),
     onSuccess: (rec) => {
       invalidateAll();
       pushToast({
         tone: 'success',
-        title: 'CHECKED IN',
-        description: `Server IST timestamp recorded: ${rec.checkInAt ? formatTimeIst(rec.checkInAt, true) : ''}`,
+        title: 'ATTENDANCE MARKED',
+        description: `${rec.checkInAt ? formatTimeIst(rec.checkInAt, true) : ''}${rec.notes ? ` · ${rec.notes}` : ''}`,
       });
     },
     onError: (err) =>
@@ -206,19 +216,28 @@ function AttendanceInner() {
 
   const startHold = () => {
     if (checkInMutation.isPending || todayQuery.data?.record?.checkInAt) return;
+    if (location.status !== 'granted' || !location.coords) {
+      void location.requestLocation();
+      return;
+    }
+    const capturedCoords = location.coords;
     holdStartRef.current = Date.now();
     if (holdTimerRef.current) window.clearInterval(holdTimerRef.current);
     holdTimerRef.current = window.setInterval(() => {
-      const pct = Math.min(100, ((Date.now() - holdStartRef.current) / 850) * 100);
+      const pct = Math.min(100, ((Date.now() - holdStartRef.current) / HOLD_DURATION_MS) * 100);
       setHoldProgress(pct);
       if (pct >= 100) {
         if (holdTimerRef.current) window.clearInterval(holdTimerRef.current);
         holdTimerRef.current = null;
         setHoldProgress(0);
-        checkInMutation.mutate();
+        const note = formatCoordsNote(capturedCoords, formatTimeIst(new Date(), true));
+        checkInMutation.mutate(note);
       }
-    }, 25);
+    }, 30);
   };
+
+  const holdSecondsLeft =
+    holdProgress > 0 ? Math.max(1, Math.ceil(((100 - holdProgress) / 100) * (HOLD_DURATION_MS / 1000))) : 5;
 
   const cancelHold = () => {
     if (holdTimerRef.current) {
@@ -316,7 +335,39 @@ function AttendanceInner() {
                     ))}
                   </div>
 
-                  {/* Hold-to-check-in button */}
+                  {/* Live location verification box */}
+                  <div className="rounded-[8px] border border-black/[0.1] bg-surface-sunk p-3 text-xs dark:border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                        <MapPin className="h-3.5 w-3.5 text-peacock-text" aria-hidden="true" />
+                        {location.status === 'granted' && location.coords
+                          ? 'Live location locked'
+                          : location.status === 'requesting'
+                            ? 'Getting GPS location…'
+                            : 'Location access required'}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={location.status === 'granted' ? 'secondary' : 'primary'}
+                        loading={location.status === 'requesting'}
+                        onClick={() => void location.requestLocation()}
+                      >
+                        {location.status === 'granted' ? 'Refresh GPS' : 'Allow location'}
+                      </Button>
+                    </div>
+                    {location.coords ? (
+                      <p className="tabular-mono mt-1.5 text-ink-muted">
+                        {formatCoordsLabel(location.coords)} · Live IST: {formatTimeIst(nowTick, true)}
+                      </p>
+                    ) : (
+                      <p className="tabular-mono mt-1.5 text-ink-muted">
+                        Live IST: {formatTimeIst(nowTick, true)}
+                        {location.error ? ` — ${location.error}` : ' — Enable location before holding 5s.'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 5-second hold-to-check-in button */}
                   <button
                     type="button"
                     onPointerDown={startHold}
@@ -329,7 +380,7 @@ function AttendanceInner() {
                     }}
                     onKeyUp={cancelHold}
                     disabled={checkInMutation.isPending}
-                    className="relative flex h-16 w-full max-w-sm items-center justify-center overflow-hidden rounded-[8px] border-[1.5px] border-border-strong bg-marigold font-display text-base font-bold text-marigold-on shadow-paper-sm select-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-paper-xs"
+                    className="relative flex h-16 w-full max-w-sm items-center justify-center overflow-hidden rounded-[8px] border-[1.5px] border-border-strong bg-marigold font-display text-base font-bold text-marigold-on shadow-paper-sm select-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-paper-xs disabled:opacity-60"
                   >
                     <span
                       aria-hidden="true"
@@ -340,15 +391,17 @@ function AttendanceInner() {
                       <Fingerprint className="h-5 w-5" aria-hidden="true" />
                       <span>
                         {checkInMutation.isPending
-                          ? 'Stamping...'
-                          : holdProgress > 0
-                            ? 'Keep holding to check in…'
-                            : 'Hold to check in'}
+                          ? 'Marking attendance…'
+                          : location.status !== 'granted'
+                            ? 'Allow location first'
+                            : holdProgress > 0
+                              ? `Keep holding… ${holdSecondsLeft}s`
+                              : 'Hold 5s to mark attendance'}
                       </span>
                     </span>
                   </button>
                   <p className="text-xs text-ink-muted">
-                    Press and hold (mouse, touch, or Space/Enter) for ~1 second.
+                    Hold for 5 full seconds (mouse, touch, or Space/Enter). Attendance saves your live GPS location and server IST timestamp.
                   </p>
                 </>
               ) : (
@@ -401,6 +454,15 @@ function AttendanceInner() {
                 label="Late / OT"
                 value={`${rec?.lateMinutes ?? 0}m / ${rec?.overtimeMinutes ?? 0}m`}
               />
+              {rec?.notes ? (
+                <div className="col-span-2 rounded-[6px] border border-black/[0.08] bg-surface-sunk px-3 py-2 sm:col-span-4 md:col-span-2 dark:border-white/10">
+                  <dt className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-ink-muted uppercase">
+                    <MapPin className="h-3 w-3 text-peacock-text" aria-hidden="true" />
+                    Recorded location &amp; timing
+                  </dt>
+                  <dd className="tabular-mono mt-0.5 text-xs font-semibold text-ink">{rec.notes}</dd>
+                </div>
+              ) : null}
             </dl>
           </div>
         </PaperCard>

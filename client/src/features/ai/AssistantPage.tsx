@@ -41,10 +41,11 @@ export function AssistantPage() {
 }
 
 function AssistantInner() {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
   const { pushToast } = useToast();
   const qc = useQueryClient();
 
+  const isStaff = user?.role === 'admin' || user?.role === 'hr';
   const canManagePolicies = can('org:edit') || can('announcements:create');
   const canDraft = can('announcements:create');
   const canViewInsights = can('attendance:read_all') || can('leave:approve');
@@ -132,7 +133,7 @@ function AssistantInner() {
   const tabs = [
     {
       id: 'ask-hr',
-      label: 'Ask HR',
+      label: isStaff ? 'Policy Q&A' : 'Ask HR',
       icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
       content: (
         <div className="space-y-4">
@@ -480,9 +481,13 @@ function AssistantInner() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-ink">Ask HR &amp; AI Assistant</h1>
+        <h1 className="font-display text-2xl font-bold text-ink">
+          {isStaff ? 'AI Assistant' : 'Ask HR'}
+        </h1>
         <p className="text-sm text-ink-muted">
-          Policy-grounded chat, draft helper, leave clash insights, weekly attendance summary, and Ctrl+K command bar.
+          {isStaff
+            ? 'Policy Q&A, draft helper, leave clash insights, weekly attendance summary, and Ctrl+K commands.'
+            : 'Ask questions grounded in company policy documents, or press Ctrl+K to jump anywhere.'}
         </p>
       </div>
       <FolderTabs ariaLabel="AI assistant tabs" defaultTabId="ask-hr" items={tabs} />

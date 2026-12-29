@@ -10,6 +10,7 @@ import {
   EyeOff,
   GitFork,
   IndianRupee,
+  MapPin,
   Milestone,
   Sun,
   Ticket,
@@ -31,10 +32,11 @@ import { attendanceApi } from '@/lib/workforceApi';
 import { cn } from '@/lib/cn';
 import { EmptyState, ErrorState, InlineBanner, Skeleton, StatusPill, useToast } from '@/components/ui';
 import { AskAssistantWidget } from './AskAssistantWidget';
+import { formatCoordsLabel, formatCoordsNote, useLiveLocation } from '../attendance/useLiveLocation';
 
 type DockView = 'today' | 'attendance' | 'leave' | 'pay' | 'journey';
 
-const HOLD_MS = 850;
+const HOLD_MS = 5000;
 const RING_RADIUS = 74;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
@@ -52,6 +54,7 @@ export function MyDeskView() {
   const [holdPct, setHoldPct] = useState(0);
   const holdTimerRef = useRef<number | null>(null);
   const holdStartRef = useRef<number>(0);
+  const location = useLiveLocation();
 
   const deskQuery = useQuery({
     queryKey: ['dashboard', 'my-desk'],
@@ -77,10 +80,14 @@ export function MyDeskView() {
   };
 
   const checkInMutation = useMutation({
-    mutationFn: () => attendanceApi.checkIn('office'),
-    onSuccess: () => {
+    mutationFn: (notes: string) => attendanceApi.checkIn('office', notes),
+    onSuccess: (rec) => {
       invalidateAttendance();
-      pushToast({ tone: 'success', title: 'Checked in!' });
+      pushToast({
+        tone: 'success',
+        title: 'Attendance marked!',
+        description: rec.notes || 'Location and IST time saved.',
+      });
     },
     onError: (err) =>
       pushToast({
@@ -127,9 +134,9 @@ export function MyDeskView() {
     setHoldPct(0);
   };
 
-  const triggerAttendanceAction = () => {
+  const triggerAttendanceAction = (note: string) => {
     const att = deskQuery.data?.todayAttendance;
-    if (!att?.checkInAt) checkInMutation.mutate();
+    if (!att?.checkInAt) checkInMutation.mutate(note);
     else if (!att.checkOutAt) checkOutMutation.mutate();
   };
 
@@ -137,6 +144,11 @@ export function MyDeskView() {
     const att = deskQuery.data?.todayAttendance;
     if (att?.checkOutAt || checkInMutation.isPending || checkOutMutation.isPending) return;
     if (!deskQuery.data?.hasProfile) return;
+    if (!att?.checkInAt && (location.status !== 'granted' || !location.coords)) {
+      void location.requestLocation();
+      return;
+    }
+    const capturedCoords = location.coords;
     cancelHold();
     holdStartRef.current = Date.now();
     holdTimerRef.current = window.setInterval(() => {
@@ -144,10 +156,13 @@ export function MyDeskView() {
       setHoldPct(pct);
       if (pct >= 100) {
         cancelHold();
-        triggerAttendanceAction();
+        triggerAttendanceAction(formatCoordsNote(capturedCoords, formatTimeIst(new Date(), true)));
       }
     }, 30);
   };
+
+  const holdSecondsLeft =
+    holdPct > 0 ? Math.max(1, Math.ceil(((100 - holdPct) / 100) * (HOLD_MS / 1000))) : 5;
 
   if (deskQuery.isPending) {
     return (
@@ -232,6 +247,21 @@ export function MyDeskView() {
                 </span>
               )}
 
+              {!att?.checkInAt && d.hasProfile ? (
+                <button
+                  type="button"
+                  onClick={() => void location.requestLocation()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-xs font-medium text-[#16201F] transition-colors hover:bg-[#EEF2F0] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-[#2E6B3F]" aria-hidden="true" />
+                  {location.coords
+                    ? `GPS locked: ${formatCoordsLabel(location.coords)}`
+                    : location.status === 'requesting'
+                      ? 'Getting location…'
+                      : 'Allow live location'}
+                </button>
+              ) : null}
+
               {isCheckedIn ? (
                 <button
                   type="button"
@@ -302,10 +332,12 @@ export function MyDeskView() {
                   {isCheckedOut
                     ? 'Completed'
                     : holdPct > 0
-                      ? 'Keep holding…'
-                      : isCheckedIn
-                        ? 'Hold to check out'
-                        : 'Hold to check in'}
+                      ? `Hold… ${holdSecondsLeft}s`
+                      : !att?.checkInAt && location.status !== 'granted'
+                        ? 'Allow GPS first'
+                        : isCheckedIn
+                          ? 'Hold 5s to out'
+                          : 'Hold 5s to mark'}
                 </span>
               </div>
             </button>

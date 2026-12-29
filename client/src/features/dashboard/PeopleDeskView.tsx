@@ -6,8 +6,10 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Fingerprint,
   GripVertical,
   IdCard,
+  MapPin,
   Search,
   Table2,
   X,
@@ -15,18 +17,22 @@ import {
 import {
   CANDIDATE_STAGE_LABELS,
   formatDateIst,
+  formatTimeIst,
   type AuthUserDto,
   type CandidateDto,
   type CandidateStage,
   type EmployeeDirectoryDto,
   type LeaveRequestDto,
   type PeopleDeskPersonChipDto,
+  type WorkMode,
 } from '@office-pulse/shared';
 import { ApiClientError } from '@/lib/api';
 import { dashboardApi } from '@/lib/dashboardApi';
 import { recruitmentApi } from '@/lib/operationsApi';
 import { employeesApi } from '@/lib/orgApi';
-import { leaveApi } from '@/lib/workforceApi';
+import { attendanceApi, leaveApi } from '@/lib/workforceApi';
+import { formatCoordsLabel, formatCoordsNote, useLiveLocation } from '../attendance/useLiveLocation';
+import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/cn';
 import {
   Button,
@@ -66,6 +72,7 @@ export function PeopleDeskView() {
   const [stampedLeave, setStampedLeave] = useState<Record<string, 'approved' | 'rejected'>>({});
   const [dragCandId, setDragCandId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<CandidateStage | null>(null);
+  const [markModalOpen, setMarkModalOpen] = useState(false);
 
   const deskQuery = useQuery({
     queryKey: ['dashboard', 'people-desk'],
@@ -222,13 +229,23 @@ export function PeopleDeskView() {
               People operations
             </h1>
           </div>
-          <Link
-            to="/leave"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#27272A] dark:bg-white dark:text-[#18181B]"
-          >
-            <span>Open leave queue</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMarkModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#B83A20] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              <span>Mark your attendance</span>
+            </button>
+            <Link
+              to="/leave"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.1] bg-white px-4 py-2 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#F3F3F1] dark:border-white/10 dark:bg-white/10 dark:text-white"
+            >
+              <span>Open leave queue</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
         </header>
 
         {/* Minimal underline tabs */}
@@ -789,6 +806,8 @@ export function PeopleDeskView() {
         ) : null}
       </Modal>
 
+      <HrMarkAttendanceModal open={markModalOpen} onClose={() => setMarkModalOpen(false)} />
+
       <AskAssistantWidget
         role="hr"
         accent="brick"
@@ -809,6 +828,177 @@ export function PeopleDeskView() {
         ]}
       />
     </div>
+  );
+}
+
+function HrMarkAttendanceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { pushToast } = useToast();
+  const qc = useQueryClient();
+  const location = useLiveLocation();
+  const [workMode, setWorkMode] = useState<WorkMode>('office');
+  const [holdPct, setHoldPct] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const holdTimerRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [open]);
+
+  const todayQ = useQuery({
+    queryKey: ['attendance', 'today'],
+    queryFn: attendanceApi.today,
+    enabled: open,
+  });
+
+  const checkInMutation = useMutation({
+    mutationFn: (notes: string) => attendanceApi.checkIn(workMode, notes),
+    onSuccess: (rec) => {
+      void qc.invalidateQueries({ queryKey: ['attendance'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard', 'people-desk'] });
+      pushToast({
+        tone: 'success',
+        title: 'Attendance marked',
+        description: rec.notes || 'Location and IST time saved.',
+      });
+    },
+    onError: (err) =>
+      pushToast({
+        tone: 'error',
+        title: 'Could not mark attendance',
+        description: err instanceof ApiClientError ? err.message : 'Try again.',
+      }),
+  });
+
+  const cancelHold = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHoldPct(0);
+  };
+
+  const startHold = () => {
+    if (checkInMutation.isPending || todayQ.data?.record?.checkInAt) return;
+    if (location.status !== 'granted' || !location.coords) {
+      void location.requestLocation();
+      return;
+    }
+    const captured = location.coords;
+    cancelHold();
+    holdStartRef.current = Date.now();
+    holdTimerRef.current = window.setInterval(() => {
+      const pct = Math.min(100, ((Date.now() - holdStartRef.current) / 5000) * 100);
+      setHoldPct(pct);
+      if (pct >= 100) {
+        cancelHold();
+        checkInMutation.mutate(formatCoordsNote(captured, formatTimeIst(new Date(), true)));
+      }
+    }, 30);
+  };
+
+  const secondsLeft = holdPct > 0 ? Math.max(1, Math.ceil(((100 - holdPct) / 100) * 5)) : 5;
+  const rec = todayQ.data?.record ?? null;
+
+  return (
+    <Modal open={open} onClose={() => { cancelHold(); onClose(); }} title="Mark your attendance">
+      <div className="space-y-4">
+        {todayQ.isPending ? (
+          <Skeleton className="h-28 w-full rounded-xl" />
+        ) : todayQ.data && !todayQ.data.hasProfile ? (
+          <InlineBanner tone="warning" title="Employee record needed">
+            Create an employee record in Directory matching your HR work email to mark attendance.
+          </InlineBanner>
+        ) : rec?.checkInAt ? (
+          <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <p className="font-semibold">
+              Already checked in at {formatTimeIst(rec.checkInAt, true)}
+            </p>
+            {rec.notes ? <p className="tabular-mono text-xs">{rec.notes}</p> : null}
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2" role="group" aria-label="Work mode">
+              {(['office', 'remote'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setWorkMode(m)}
+                  className={cn(
+                    'rounded-lg border px-3 py-1.5 text-xs font-medium capitalize',
+                    workMode === m
+                      ? 'border-[#18181B] bg-[#18181B] text-white'
+                      : 'border-black/[0.1] bg-white text-[#3F3F46]',
+                  )}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <div className="rounded-xl border border-black/[0.08] bg-[#FAFAFA] p-3 text-xs dark:border-white/10 dark:bg-white/5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                  <MapPin className="h-3.5 w-3.5 text-[#B83A20]" aria-hidden="true" />
+                  {location.status === 'granted' && location.coords
+                    ? 'Live GPS locked'
+                    : location.status === 'requesting'
+                      ? 'Getting GPS…'
+                      : 'Location access required'}
+                </span>
+                <Button
+                  size="sm"
+                  variant={location.status === 'granted' ? 'secondary' : 'primary'}
+                  loading={location.status === 'requesting'}
+                  onClick={() => void location.requestLocation()}
+                >
+                  {location.status === 'granted' ? 'Refresh GPS' : 'Allow location'}
+                </Button>
+              </div>
+              <p className="tabular-mono mt-1.5 text-ink-muted">
+                {location.coords
+                  ? `${formatCoordsLabel(location.coords)} · ${formatTimeIst(nowTick, true)}`
+                  : `Live IST: ${formatTimeIst(nowTick, true)}${location.error ? ` — ${location.error}` : ''}`}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onPointerDown={startHold}
+              onPointerUp={cancelHold}
+              onPointerLeave={cancelHold}
+              onKeyDown={(e) => {
+                if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                  e.preventDefault();
+                  startHold();
+                }
+              }}
+              onKeyUp={cancelHold}
+              disabled={checkInMutation.isPending}
+              className="relative flex h-14 w-full items-center justify-center overflow-hidden rounded-xl bg-[#B83A20] text-sm font-semibold text-white select-none disabled:opacity-60"
+            >
+              <span
+                aria-hidden="true"
+                style={{ width: `${holdPct}%` }}
+                className="absolute inset-y-0 left-0 bg-[#2E6B3F] transition-[width] duration-75"
+              />
+              <span className="relative z-10 inline-flex items-center gap-2">
+                <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                {checkInMutation.isPending
+                  ? 'Marking…'
+                  : location.status !== 'granted'
+                    ? 'Allow location first'
+                    : holdPct > 0
+                      ? `Keep holding… ${secondsLeft}s`
+                      : 'Hold 5s to mark attendance'}
+              </span>
+            </button>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }
 

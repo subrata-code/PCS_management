@@ -54,7 +54,8 @@ const SIDEBAR_ITEMS: NavEntry[] = [
   { to: '/assets', label: 'Assets', icon: Laptop, roles: ['admin', 'hr', 'employee'] },
   { to: '/helpdesk', label: 'Helpdesk', icon: LifeBuoy, roles: ['admin', 'hr', 'employee'] },
   { to: '/announcements', label: 'Notices', icon: Megaphone, roles: ['admin', 'hr', 'employee'] },
-  { to: '/assistant', label: 'Ask HR', icon: Sparkles, roles: ['admin', 'hr', 'employee'] },
+  { to: '/assistant', label: 'AI Assistant', icon: Sparkles, roles: ['admin', 'hr'] },
+  { to: '/assistant', label: 'Ask HR', icon: Sparkles, roles: ['employee'] },
   { to: '/company-setup', label: 'Setup', icon: Building2, roles: ['admin', 'hr'] },
 ];
 
